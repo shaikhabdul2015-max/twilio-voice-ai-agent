@@ -65,10 +65,10 @@ method: "POST",
         "x-goog-api-key": apiKey
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
         contents: history,
         generationConfig: {
-          thinkingConfig: { thinkingBudget: 0 }
+          
         }
       })
     }
