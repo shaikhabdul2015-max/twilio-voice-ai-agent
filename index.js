@@ -254,7 +254,7 @@ async function generateAgentReply(history, callerPhone = "") {
     response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: history,
-      config: { systemInstruction: SYSTEM_PROMPT, tools }
+      config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 } }
     });
   }
 
