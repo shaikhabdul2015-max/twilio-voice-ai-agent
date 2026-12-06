@@ -232,7 +232,7 @@ async function generateAgentReply(history, callerPhone = "") {
   let response = await ai.models.generateContent({
     model: "gemini-2.5-flash",
     contents: history,
-    config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 } }
+    config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 }, thinkingConfig: { thinkingBudget: 0 } }
   });
 
   while (response.functionCalls && response.functionCalls.length > 0) {
@@ -254,7 +254,7 @@ async function generateAgentReply(history, callerPhone = "") {
     response = await ai.models.generateContent({
       model: "gemini-2.5-flash",
       contents: history,
-      config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 } }
+      config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 }, thinkingConfig: { thinkingBudget: 0 } }
     });
   }
 
