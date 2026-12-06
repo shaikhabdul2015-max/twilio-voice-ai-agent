@@ -58,14 +58,14 @@ Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
 
 async function generateAgentReply(history) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const res = await fetch(["https:","","aiplatform.googleapis.com","v1","publishers","google","models","gemini-2.5-flash-lite:generateContent"].join("/") + "?key=" + encodeURIComponent(apiKey), {
+  const res = await fetch(["https:","","generativelanguage" + ".googleapis" + ".com","v1beta","models","gemini-2.5-flash-lite:generateContent"].join("/"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-client": "medicare-ai"
+        "x-goog-api-key": apiKey
       },
       body: JSON.stringify({
-        systemInstruction: { role: "system", parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents: history,
         generationConfig: {
           
