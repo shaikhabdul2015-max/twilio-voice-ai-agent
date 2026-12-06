@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import express from "express";
 import { WebSocketServer } from "ws";
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import "dotenv/config";
 
 const app = express();
@@ -9,15 +9,6 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
-// Clinic Slots & Live In-Memory Database
-const clinicSlots = {
-  "General Physician": ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
-  "Dentist": ["11:00 AM", "02:30 PM", "05:00 PM"],
-  "Dermatologist": ["12:00 PM", "03:30 PM", "07:00 PM"],
-  "Pediatrician": ["10:30 AM", "01:00 PM", "05:30 PM"],
-  "Cardiologist": ["11:00 AM", "03:00 PM", "06:00 PM"]
-};
 
 const bookings = [
   {
@@ -45,7 +36,6 @@ function logTranscript(role, text) {
   if (liveTranscripts.length > 14) liveTranscripts.pop();
 }
 
-// Optional SMS Confirmation via Twilio REST API (auto-activates when Twilio credentials are added)
 async function sendConfirmationSms(toNumber, message) {
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
@@ -55,7 +45,7 @@ async function sendConfirmationSms(toNumber, message) {
   try {
     const params = new URLSearchParams({ To: toNumber, From: fromNumber, Body: message });
     const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    const res = await fetch(`https://twilio.com{sid}/Messages.json`, {
       method: "POST",
       headers: {
         Authorization: `Basic ${auth}`,
@@ -70,137 +60,61 @@ async function sendConfirmationSms(toNumber, message) {
   }
 }
 
-// Gemini Function Calling Tools
-const tools = [
-  {
-    functionDeclarations: [
-      {
-        name: "checkAvailability",
-        description: "Check available doctor appointment time slots for a medical specialty.",
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            specialty: {
-              type: Type.STRING,
-              description: "Doctor specialty: General Physician, Dentist, Dermatologist, Pediatrician, or Cardiologist"
-            }
-          },
-          required: ["specialty"]
-        }
-      },
-      {
-        name: "bookAppointment",
-        description: "Book a doctor appointment with patient name, specialty, time slot, and clinical brief of symptoms.",
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            patientName: { type: Type.STRING, description: "Patient's full name" },
-            specialty: { type: Type.STRING, description: "Doctor specialty" },
-            timeSlot: { type: Type.STRING, description: "Preferred time slot, e.g., 05:00 PM" },
-            symptoms: { type: Type.STRING, description: "Short clinical summary of patient's symptoms or visit reason" }
-          },
-          required: ["patientName", "specialty", "timeSlot", "symptoms"]
-        }
-      },
-      {
-        name: "lookupAppointment",
-        description: "Look up an existing appointment by patient name or confirmation ID.",
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            query: { type: Type.STRING, description: "Patient name or confirmation ID like MC-101" }
-          },
-          required: ["query"]
-        }
-      },
-      {
-        name: "modifyAppointment",
-        description: "Reschedule or cancel an existing appointment by confirmation ID or patient name.",
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            query: { type: Type.STRING, description: "Patient name or confirmation ID like MC-101" },
-            action: { type: Type.STRING, description: "Either 'reschedule' or 'cancel'" },
-            newTimeSlot: { type: Type.STRING, description: "New time slot if rescheduling, e.g., 06:30 PM" }
-          },
-          required: ["query", "action"]
-        }
-      },
-      {
-        name: "triggerEmergencyTriage",
-        description: "Trigger an immediate CRITICAL red alert on the clinic dashboard when a caller reports life-threatening symptoms like chest pain, difficulty breathing, severe bleeding, stroke signs, or unconsciousness.",
-        parameters: {
-          type: Type.OBJECT,
-          properties: {
-            patientName: { type: Type.STRING, description: "Caller's name if known, otherwise 'Unknown Caller'" },
-            symptoms: { type: Type.STRING, description: "Critical symptoms reported by the caller" }
-          },
-          required: ["symptoms"]
-        }
-      }
-    ]
-  }
-];
+const SYSTEM_PROMPT = `
+You are Maya, a warm, empathetic AI medical receptionist at MediCare Multi-Specialty Clinic on a live phone call.
+Match the caller's language naturally (English, Hindi, or Hinglish).
+Keep "reply" concise (1 to 3 short spoken sentences), natural, and completely free of markdown symbols (*, #, bullets).
 
-async function executeTool(name, args, callerPhone) {
-  if (name === "checkAvailability") {
-    const key =
-      Object.keys(clinicSlots).find((k) =>
-        k.toLowerCase().includes((args.specialty || "").toLowerCase())
-      ) || "General Physician";
-    return { specialty: key, availableSlots: clinicSlots[key] || [] };
-  }
+Clinic Specialties & Available Slots:
+- General Physician: 10:00 AM, 11:30 AM, 04:00 PM, 06:30 PM
+- Dentist: 11:00 AM, 02:30 PM, 05:00 PM
+- Dermatologist: 12:00 PM, 03:30 PM, 07:00 PM
+- Pediatrician: 10:30 AM, 01:00 PM, 05:30 PM
+- Cardiologist: 11:00 AM, 03:00 PM, 06:00 PM
 
-  if (name === "bookAppointment") {
-    const id = "MC-" + Math.floor(102 + Math.random() * 890);
-    const record = {
-      id,
-      patientName: args.patientName,
-      specialty: args.specialty,
-      timeSlot: args.timeSlot,
-      symptoms: args.symptoms || "Routine consultation",
-      status: "Confirmed"
-    };
-    bookings.unshift(record);
+Respond ONLY with a valid JSON object matching this exact format:
+{
+  "action": "none",
+  "patientName": "",
+  "specialty": "",
+  "timeSlot": "",
+  "symptoms": "",
+  "bookingId": "",
+  "reply": "Your spoken reply here"
+}
 
-    const smsSent = await sendConfirmationSms(
-      callerPhone,
-      `MediCare AI Confirmed: ID ${id} for ${record.patientName} with ${record.specialty} at ${record.timeSlot}.`
-    );
+Allowed values for "action": "none", "book", "reschedule", "cancel", "emergency".
+Rules:
+1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, stroke symptoms, or unconsciousness, set "action": "emergency", summarize symptoms in "symptoms", and in "reply" urge immediate emergency care and tell them the clinic's on-call doctor has been alerted.
+2. BOOKING: Before setting "action": "book", collect patientName, specialty, timeSlot, and symptoms/visit reason. If any detail is missing, keep "action": "none" and politely ask for it (mentioning available slots if helpful). When "action": "book" is set, confirm the doctor specialty and time in "reply".
+3. RESCHEDULE/CANCEL: If caller asks to reschedule or cancel an existing appointment (like MC-101 or by patient name), set "action": "reschedule" or "cancel", fill "bookingId" or "patientName" and "timeSlot", and confirm in "reply".
+`;
 
-    return { status: "confirmed", booking: record, smsSent };
-  }
-
-  if (name === "lookupAppointment") {
-    const q = (args.query || "").toLowerCase();
-    const found = bookings.filter(
-      (b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q)
-    );
-    return found.length ? { found } : { message: "No booking found with that name or ID." };
-  }
-
-  if (name === "modifyAppointment") {
-    const q = (args.query || "").toLowerCase();
-    const booking = bookings.find(
-      (b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q)
-    );
-    if (!booking) return { error: "No matching booking found to modify." };
-
-    if ((args.action || "").toLowerCase() === "cancel") {
-      booking.status = "Cancelled";
-      return { status: "cancelled", booking };
-    } else {
-      booking.timeSlot = args.newTimeSlot || booking.timeSlot;
-      booking.status = "Rescheduled";
-      return { status: "rescheduled", booking };
+async function generateAgentReply(history, callerPhone = "") {
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash-lite",
+    contents: history,
+    config: {
+      systemInstruction: SYSTEM_PROMPT,
+      responseMimeType: "application/json"
     }
+  });
+
+  const rawText = (response.text || "{}").replace(/```json|```/g, "").trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    parsed = { action: "none", reply: rawText || "Could you please repeat that?" };
   }
 
-  if (name === "triggerEmergencyTriage") {
+  let spokenReply = parsed.reply || "How can I assist you further?";
+
+  if (parsed.action === "emergency") {
     const alert = {
       id: "EMG-" + Math.floor(10 + Math.random() * 89),
-      patientName: args.patientName || "Urgent Caller",
-      symptoms: args.symptoms,
+      patientName: parsed.patientName || "Urgent Caller",
+      symptoms: parsed.symptoms || "Critical emergency symptoms reported",
       time: new Date().toLocaleTimeString("en-IN", {
         hour: "2-digit",
         minute: "2-digit",
@@ -208,60 +122,42 @@ async function executeTool(name, args, callerPhone) {
       })
     };
     emergencyAlerts.unshift(alert);
-    return { alertTriggered: true, alert };
-  }
+  } else if (parsed.action === "book") {
+    const id = "MC-" + Math.floor(102 + Math.random() * 890);
+    const record = {
+      id,
+      patientName: parsed.patientName || "Walk-in Patient",
+      specialty: parsed.specialty || "General Physician",
+      timeSlot: parsed.timeSlot || "05:00 PM",
+      symptoms: parsed.symptoms || "Routine consultation",
+      status: "Confirmed"
+    };
+    bookings.unshift(record);
+    spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
 
-  return { error: "Unknown tool" };
-}
+    await sendConfirmationSms(
+      callerPhone,
+      `MediCare AI Confirmed: ID ${id} for ${record.patientName} with ${record.specialty} at ${record.timeSlot}.`
+    );
+  } else if (parsed.action === "reschedule" || parsed.action === "cancel") {
+    const q = (parsed.bookingId || parsed.patientName || "").toLowerCase();
+    const existing = bookings.find(
+      (b) => (q && b.id.toLowerCase().includes(q)) || (q && b.patientName.toLowerCase().includes(q))
+    ) || bookings[0];
 
-const SYSTEM_PROMPT = `
-You are Maya, an intelligent, empathetic AI medical receptionist at MediCare Multi-Specialty Clinic.
-You are speaking on a live phone call. Keep every response concise (1 to 3 short sentences), warm, natural, and completely free of markdown symbols (*, #, bullets).
-Match the caller's language naturally (English, Hindi, or Hinglish).
-
-CRITICAL EMERGENCY TRIAGE RULE:
-If the caller mentions chest pain, severe shortness of breath, heavy bleeding, stroke symptoms, or unconsciousness, IMMEDIATELY call 'triggerEmergencyTriage', urge them to contact emergency services or visit the nearest ER right away, and inform them the clinic's on-call doctor has been alerted.
-
-APPOINTMENT & CLINICAL BRIEF WORKFLOW:
-- Specialties: General Physician, Dentist, Dermatologist, Pediatrician, Cardiologist.
-- Always ask what symptoms or reason they are visiting for so you can prepare a brief note for the doctor, along with their full name.
-- Use 'checkAvailability' before confirming a slot, 'bookAppointment' to finalize (and read out the Confirmation ID clearly), 'lookupAppointment' to check bookings, and 'modifyAppointment' to reschedule or cancel.
-`;
-
-async function generateAgentReply(history, callerPhone = "") {
-  let response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: history,
-    config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 }, thinkingConfig: { thinkingBudget: 0 } }
-  });
-
-  while (response.functionCalls && response.functionCalls.length > 0) {
-    const modelContent = response.candidates?.[0]?.content;
-    if (modelContent) history.push(modelContent);
-
-    const responseParts = [];
-    for (const call of response.functionCalls) {
-      const result = await executeTool(call.name, call.args || {}, callerPhone);
-      responseParts.push({
-        functionResponse: {
-          name: call.name,
-          response: { result }
-        }
-      });
+    if (existing) {
+      if (parsed.action === "cancel") {
+        existing.status = "Cancelled";
+      } else {
+        if (parsed.timeSlot) existing.timeSlot = parsed.timeSlot;
+        existing.status = "Rescheduled";
+      }
     }
-    history.push({ role: "user", parts: responseParts });
-
-    response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: history,
-      config: { systemInstruction: SYSTEM_PROMPT, tools, thinkingConfig: { thinkingBudget: 0 }, thinkingConfig: { thinkingBudget: 0 } }
-    });
   }
 
-  const replyText = response.text || "Could you please repeat that?";
-  history.push({ role: "model", parts: [{ text: replyText }] });
-  logTranscript("Maya (AI)", replyText);
-  return replyText;
+  history.push({ role: "model", parts: [{ text: spokenReply }] });
+  logTranscript("Maya (AI)", spokenReply);
+  return spokenReply;
 }
 
 function escapeXml(str) {
@@ -273,7 +169,6 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
-// 1. Hackathon Primary Route: Twilio ConversationRelay (WebSocket)
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
   const greeting =
@@ -289,7 +184,6 @@ app.all(["/twiml", "//twiml"], (req, res) => {
   res.type("text/xml").send(twiml);
 });
 
-// 2. Free Trial Backup Route (<Gather> + <Say>)
 const trialSessions = new Map();
 app.all(["/trial", "//trial"], async (req, res) => {
   const callSid = req.body?.CallSid || "default";
@@ -331,7 +225,6 @@ app.all(["/trial", "//trial"], async (req, res) => {
   }
 });
 
-// 3. Live Clinical Command Center Dashboard (Auto-refreshes every 5s)
 app.get("/", (req, res) => {
   const alertHtml = emergencyAlerts.length
     ? `<div class="alert-box">
@@ -411,7 +304,7 @@ app.get("/", (req, res) => {
   <div class="card">
     <span class="badge">● Live Voice Agent &amp; Triage Active</span>
     <h1>MediCare AI — Smart Clinic Voice Command Center</h1>
-    <p>Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash</strong> (Emergency Triage, Clinical Briefs &amp; Live Transcript).</p>
+    <p>Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash-Lite</strong> (Emergency Triage, Clinical Briefs &amp; Live Transcript).</p>
     <div class="stats">
       <div class="stat"><div class="stat-val">${bookings.length}</div><div>Total Appointments</div></div>
       <div class="stat"><div class="stat-val" style="color:${emergencyAlerts.length ? "#dc2626" : "#16a34a"}">${emergencyAlerts.length}</div><div>Emergency Alerts</div></div>
@@ -439,7 +332,6 @@ app.get("/", (req, res) => {
 </html>`);
 });
 
-// 4. WebSocket Server for Twilio ConversationRelay
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
