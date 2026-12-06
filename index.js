@@ -8,7 +8,7 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const ai = new GoogleGenAI({ vertexai: true, apiKey: (process.env.GEMINI_API_KEY || "").trim() });
 
 const bookings = [
   {
