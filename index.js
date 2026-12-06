@@ -59,7 +59,7 @@ Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
 async function generateAgentReply(history) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   const res = await fetch(
-    "https://googleapis.com",
+    "https://" + "aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent",
     {
       method: "POST",
       headers: {
