@@ -36,34 +36,10 @@ function logTranscript(role, text) {
   if (liveTranscripts.length > 14) liveTranscripts.pop();
 }
 
-async function sendConfirmationSms(toNumber, message) {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const fromNumber = process.env.TWILIO_PHONE_NUMBER;
-  if (!sid || !token || !fromNumber || !toNumber || !toNumber.startsWith("+")) return false;
-
-  try {
-    const params = new URLSearchParams({ To: toNumber, From: fromNumber, Body: message });
-    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
-    const res = await fetch(`https://twilio.com{sid}/Messages.json`, {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: params.toString()
-    });
-    return res.ok;
-  } catch (err) {
-    console.error("SMS Error:", err);
-    return false;
-  }
-}
-
 const SYSTEM_PROMPT = `
 You are Maya, a warm, empathetic AI medical receptionist at MediCare Multi-Specialty Clinic on a live phone call.
 Match the caller's language naturally (English, Hindi, or Hinglish).
-Keep "reply" concise (1 to 3 short spoken sentences), natural, and completely free of markdown symbols (*, #, bullets).
+Keep your spoken reply concise (1 to 3 short sentences), natural, and completely free of markdown symbols (*, #, bullets).
 
 Clinic Specialties & Available Slots:
 - General Physician: 10:00 AM, 11:30 AM, 04:00 PM, 06:30 PM
@@ -72,87 +48,66 @@ Clinic Specialties & Available Slots:
 - Pediatrician: 10:30 AM, 01:00 PM, 05:30 PM
 - Cardiologist: 11:00 AM, 03:00 PM, 06:00 PM
 
-Respond ONLY with a valid JSON object matching this exact format:
-{
-  "action": "none",
-  "patientName": "",
-  "specialty": "",
-  "timeSlot": "",
-  "symptoms": "",
-  "bookingId": "",
-  "reply": "Your spoken reply here"
-}
-
-Allowed values for "action": "none", "book", "reschedule", "cancel", "emergency".
-Rules:
-1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, stroke symptoms, or unconsciousness, set "action": "emergency", summarize symptoms in "symptoms", and in "reply" urge immediate emergency care and tell them the clinic's on-call doctor has been alerted.
-2. BOOKING: Before setting "action": "book", collect patientName, specialty, timeSlot, and symptoms/visit reason. If any detail is missing, keep "action": "none" and politely ask for it (mentioning available slots if helpful). When "action": "book" is set, confirm the doctor specialty and time in "reply".
-3. RESCHEDULE/CANCEL: If caller asks to reschedule or cancel an existing appointment (like MC-101 or by patient name), set "action": "reschedule" or "cancel", fill "bookingId" or "patientName" and "timeSlot", and confirm in "reply".
+Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
+1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, stroke signs, or unconsciousness, urge immediate emergency care, say the on-call doctor is alerted, and append:
+[EMERGENCY: Caller | symptoms]
+2. BOOKING: Once you have patient name, specialty, time slot, and symptoms/visit reason, confirm the booking in your reply and append:
+[BOOK: patientName | specialty | timeSlot | symptoms]
+3. RESCHEDULE: When rescheduling an appointment (like MC-101 or by patient name), confirm in your reply and append:
+[RESCHEDULE: bookingId_or_name | newTimeSlot]
+4. CANCEL: When cancelling an appointment, confirm in your reply and append:
+[CANCEL: bookingId_or_name]
 `;
 
-async function generateAgentReply(history, callerPhone = "") {
+async function generateAgentReply(history) {
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash-lite",
+    model: "gemini-2.5-flash",
     contents: history,
     config: {
       systemInstruction: SYSTEM_PROMPT,
-      responseMimeType: "application/json"
+      thinkingConfig: { thinkingBudget: 0 }
     }
   });
 
-  const rawText = (response.text || "{}").replace(/```json|```/g, "").trim();
-  let parsed;
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    parsed = { action: "none", reply: rawText || "Could you please repeat that?" };
-  }
+  let rawText = (response.text || "Could you please repeat that?").trim();
+  let spokenReply = rawText;
 
-  let spokenReply = parsed.reply || "How can I assist you further?";
+  const emgMatch = rawText.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
+  const bookMatch = rawText.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
+  const reschedMatch = rawText.match(/\[RESCHEDULE:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
+  const cancelMatch = rawText.match(/\[CANCEL:\s*([^\]]+)\]/i);
 
-  if (parsed.action === "emergency") {
-    const alert = {
+  spokenReply = rawText.replace(/\[(EMERGENCY|BOOK|RESCHEDULE|CANCEL):[^\]]+\]/gi, "").trim();
+
+  if (emgMatch) {
+    emergencyAlerts.unshift({
       id: "EMG-" + Math.floor(10 + Math.random() * 89),
-      patientName: parsed.patientName || "Urgent Caller",
-      symptoms: parsed.symptoms || "Critical emergency symptoms reported",
-      time: new Date().toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "Asia/Kolkata"
-      })
-    };
-    emergencyAlerts.unshift(alert);
-  } else if (parsed.action === "book") {
+      patientName: emgMatch[1].trim() || "Urgent Caller",
+      symptoms: emgMatch[2].trim(),
+      time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
+    });
+  } else if (bookMatch) {
     const id = "MC-" + Math.floor(102 + Math.random() * 890);
-    const record = {
+    bookings.unshift({
       id,
-      patientName: parsed.patientName || "Walk-in Patient",
-      specialty: parsed.specialty || "General Physician",
-      timeSlot: parsed.timeSlot || "05:00 PM",
-      symptoms: parsed.symptoms || "Routine consultation",
+      patientName: bookMatch[1].trim(),
+      specialty: bookMatch[2].trim(),
+      timeSlot: bookMatch[3].trim(),
+      symptoms: bookMatch[4].trim(),
       status: "Confirmed"
-    };
-    bookings.unshift(record);
+    });
     spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
-
-    await sendConfirmationSms(
-      callerPhone,
-      `MediCare AI Confirmed: ID ${id} for ${record.patientName} with ${record.specialty} at ${record.timeSlot}.`
-    );
-  } else if (parsed.action === "reschedule" || parsed.action === "cancel") {
-    const q = (parsed.bookingId || parsed.patientName || "").toLowerCase();
-    const existing = bookings.find(
-      (b) => (q && b.id.toLowerCase().includes(q)) || (q && b.patientName.toLowerCase().includes(q))
-    ) || bookings[0];
-
+  } else if (reschedMatch) {
+    const q = reschedMatch[1].trim().toLowerCase();
+    const existing = bookings.find((b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q)) || bookings[0];
     if (existing) {
-      if (parsed.action === "cancel") {
-        existing.status = "Cancelled";
-      } else {
-        if (parsed.timeSlot) existing.timeSlot = parsed.timeSlot;
-        existing.status = "Rescheduled";
-      }
+      existing.timeSlot = reschedMatch[2].trim();
+      existing.status = "Rescheduled";
     }
+  } else if (cancelMatch) {
+    const q = cancelMatch[1].trim().toLowerCase();
+    const existing = bookings.find((b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q)) || bookings[0];
+    if (existing) existing.status = "Cancelled";
   }
 
   history.push({ role: "model", parts: [{ text: spokenReply }] });
@@ -171,29 +126,25 @@ function escapeXml(str) {
 
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
-  const greeting =
-    "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
+  const greeting = "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
   logTranscript("Maya (AI)", greeting);
 
-  const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+  res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
     <ConversationRelay url="wss://${host}/ws" welcomeGreeting="${escapeXml(greeting)}" />
   </Connect>
-</Response>`;
-  res.type("text/xml").send(twiml);
+</Response>`);
 });
 
 const trialSessions = new Map();
 app.all(["/trial", "//trial"], async (req, res) => {
   const callSid = req.body?.CallSid || "default";
-  const callerPhone = req.body?.To || req.body?.From || "";
   const userSpeech = req.body?.SpeechResult;
 
   if (!userSpeech) {
     trialSessions.set(callSid, []);
-    const greeting =
-      "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
+    const greeting = "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
     logTranscript("Maya (AI)", greeting);
 
     return res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
@@ -208,7 +159,7 @@ app.all(["/trial", "//trial"], async (req, res) => {
     logTranscript("Caller", userSpeech);
     const history = trialSessions.get(callSid) || [];
     history.push({ role: "user", parts: [{ text: userSpeech }] });
-    const reply = await generateAgentReply(history, callerPhone);
+    const reply = await generateAgentReply(history);
     trialSessions.set(callSid, history);
 
     res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
@@ -218,10 +169,9 @@ app.all(["/trial", "//trial"], async (req, res) => {
   </Gather>
 </Response>`);
   } catch (err) {
-    console.error("Trial Route Error:", err);
-    res
-      .type("text/xml")
-      .send(`<Response><Say>Sorry, I encountered a brief issue. Please try again.</Say></Response>`);
+    console.error("Trial Error:", err);
+    logTranscript("System Error", err?.message || "Unknown API error");
+    res.type("text/xml").send(`<Response><Say>Sorry, please try again.</Say></Response>`);
   }
 });
 
@@ -229,23 +179,13 @@ app.get("/", (req, res) => {
   const alertHtml = emergencyAlerts.length
     ? `<div class="alert-box">
         <strong>🚨 CRITICAL EMERGENCY TRIAGE ALERT (${emergencyAlerts.length})</strong>
-        ${emergencyAlerts
-          .map(
-            (a) =>
-              `<div class="alert-item">[${a.time}] <strong>${a.id} — ${a.patientName}:</strong> ${a.symptoms}</div>`
-          )
-          .join("")}
+        ${emergencyAlerts.map((a) => `<div class="alert-item">[${a.time}] <strong>${a.id} — ${a.patientName}:</strong> ${a.symptoms}</div>`).join("")}
       </div>`
     : "";
 
   const rows = bookings
     .map((b) => {
-      const badgeClass =
-        b.status === "Cancelled"
-          ? "status-cancel"
-          : b.status === "Rescheduled"
-          ? "status-resched"
-          : "status-ok";
+      const badgeClass = b.status === "Cancelled" ? "status-cancel" : b.status === "Rescheduled" ? "status-resched" : "status-ok";
       return `<tr>
         <td><strong>${b.id}</strong></td>
         <td>${b.patientName}</td>
@@ -304,7 +244,7 @@ app.get("/", (req, res) => {
   <div class="card">
     <span class="badge">● Live Voice Agent &amp; Triage Active</span>
     <h1>MediCare AI — Smart Clinic Voice Command Center</h1>
-    <p>Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash-Lite</strong> (Emergency Triage, Clinical Briefs &amp; Live Transcript).</p>
+    <p>Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash</strong> (Emergency Triage, Clinical Briefs &amp; Live Transcript).</p>
     <div class="stats">
       <div class="stat"><div class="stat-val">${bookings.length}</div><div>Total Appointments</div></div>
       <div class="stat"><div class="stat-val" style="color:${emergencyAlerts.length ? "#dc2626" : "#16a34a"}">${emergencyAlerts.length}</div><div>Emergency Alerts</div></div>
@@ -354,7 +294,7 @@ wss.on("connection", (ws) => {
 
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
-  server.listen(PORT, () => console.log(`MediCare AI Command Center running on port ${PORT}`));
+  server.listen(PORT, () => console.log(`MediCare AI running on port ${PORT}`));
 }
 
 export default server;
