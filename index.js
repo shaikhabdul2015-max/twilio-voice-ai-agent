@@ -1,14 +1,11 @@
 import { createServer } from "node:http";
 import express from "express";
 import { WebSocketServer } from "ws";
-import { GoogleGenAI } from "@google/genai";
 import "dotenv/config";
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
-
-const ai = new GoogleGenAI({ vertexai: true, apiKey: (process.env.GEMINI_API_KEY || "").trim() });
 
 const bookings = [
   {
@@ -60,16 +57,31 @@ Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
 `;
 
 async function generateAgentReply(history) {
-  const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
-    contents: history,
-    config: {
-      systemInstruction: SYSTEM_PROMPT,
-      thinkingConfig: { thinkingBudget: 0 }
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  const res = await fetch(
+    "https://googleapis.com",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: history,
+        generationConfig: {
+          thinkingConfig: { thinkingBudget: 0 }
+        }
+      })
     }
-  });
+  );
 
-  let rawText = (response.text || "Could you please repeat that?").trim();
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(JSON.stringify(data.error || data));
+  }
+
+  let rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || "Could you please repeat that?").trim();
   let spokenReply = rawText;
 
   const emgMatch = rawText.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
