@@ -7,13 +7,33 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
+const GEMINI_ENDPOINT = [
+  "https:",
+  "",
+  "generativelanguage" + ".googleapis" + ".com",
+  "v1beta",
+  "models",
+  "gemini-2.5-flash:generateContent"
+].join("/");
+
+const queueWaitTimes = {
+  "General Physician": 10,
+  "Dentist": 5,
+  "Dermatologist": 10,
+  "Pediatrician": 15,
+  "Cardiologist": 15
+};
+
+let emergencyDelayActive = false;
+
 const bookings = [
   {
     id: "MC-101",
     patientName: "Rahul Sharma",
+    phone: "",
     specialty: "General Physician",
     timeSlot: "09:30 AM",
-    symptoms: "Mild fever and seasonal cough for 2 days",
+    symptoms: "S: Mild fever & cough (2 days) | O/P: Vitals check, hydration & rest advised",
     status: "Confirmed"
   }
 ];
@@ -30,13 +50,13 @@ function logTranscript(role, text) {
     timeZone: "Asia/Kolkata"
   });
   liveTranscripts.unshift({ role, text, time });
-  if (liveTranscripts.length > 14) liveTranscripts.pop();
+  if (liveTranscripts.length > 16) liveTranscripts.pop();
 }
 
 const SYSTEM_PROMPT = `
-You are Maya, a warm, empathetic AI medical receptionist at MediCare Multi-Specialty Clinic on a live phone call.
+You are Maya, an advanced, empathetic AI medical receptionist and triage coordinator at MediCare Multi-Specialty Clinic.
 Match the caller's language naturally (English, Hindi, or Hinglish).
-Keep your spoken reply concise (1 to 3 short sentences), natural, and completely free of markdown symbols (*, #, bullets).
+Keep your spoken reply concise (1 to 3 short spoken sentences), warm, natural, and completely free of markdown symbols (*, #, bullets).
 
 Clinic Specialties & Available Slots:
 - General Physician: 10:00 AM, 11:30 AM, 04:00 PM, 06:30 PM
@@ -46,10 +66,10 @@ Clinic Specialties & Available Slots:
 - Cardiologist: 11:00 AM, 03:00 PM, 06:00 PM
 
 Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
-1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, stroke signs, or unconsciousness, urge immediate emergency care, say the on-call doctor is alerted, and append:
+1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, stroke signs, or unconsciousness, urge immediate emergency care, tell them the on-call doctor is alerted and clinic queues are paused, and append:
 [EMERGENCY: Caller | symptoms]
-2. BOOKING: Once you have patient name, specialty, time slot, and symptoms/visit reason, confirm the booking in your reply and append:
-[BOOK: patientName | specialty | timeSlot | symptoms]
+2. BOOKING: Once you have patient name, specialty, time slot, and symptoms/visit reason, confirm the booking in your reply (including 1 short pre-visit prep tip) and append:
+[BOOK: patientName | specialty | timeSlot | S: symptoms summary | Prep: short pre-visit prep]
 3. RESCHEDULE: When rescheduling an appointment (like MC-101 or by patient name), confirm in your reply and append:
 [RESCHEDULE: bookingId_or_name | newTimeSlot]
 4. CANCEL: When cancelling an appointment, confirm in your reply and append:
@@ -58,21 +78,20 @@ Action Tags (append ONLY ONE tag on a new line at the very end when triggered):
 
 async function generateAgentReply(history) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const res = await fetch(["https:","","generativelanguage" + ".googleapis" + ".com","v1beta","models","gemini-2.5-flash-lite:generateContent"].join("/"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: history,
-        generationConfig: {
-          
-        }
-      })
-    }
-  );
+  const res = await fetch(GEMINI_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: history,
+      generationConfig: {
+        thinkingConfig: { thinkingBudget: 0 }
+      }
+    })
+  });
 
   const data = await res.json();
   if (!res.ok) {
@@ -80,14 +99,14 @@ async function generateAgentReply(history) {
   }
 
   let rawText = (data.candidates?.[0]?.content?.parts?.[0]?.text || "Could you please repeat that?").trim();
-  let spokenReply = rawText;
 
   const emgMatch = rawText.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
-  const bookMatch = rawText.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
+  const bookMatch = rawText.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
+  const bookShortMatch = rawText.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
   const reschedMatch = rawText.match(/\[RESCHEDULE:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
   const cancelMatch = rawText.match(/\[CANCEL:\s*([^\]]+)\]/i);
 
-  spokenReply = rawText.replace(/\[(EMERGENCY|BOOK|RESCHEDULE|CANCEL):[^\]]+\]/gi, "").trim();
+  let spokenReply = rawText.replace(/\[(EMERGENCY|BOOK|RESCHEDULE|CANCEL):[^\]]+\]/gi, "").trim();
 
   if (emgMatch) {
     emergencyAlerts.unshift({
@@ -96,14 +115,33 @@ async function generateAgentReply(history) {
       symptoms: emgMatch[2].trim(),
       time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
     });
+    if (!emergencyDelayActive) {
+      emergencyDelayActive = true;
+      for (const spec of Object.keys(queueWaitTimes)) {
+        queueWaitTimes[spec] += 15;
+      }
+    }
   } else if (bookMatch) {
     const id = "MC-" + Math.floor(102 + Math.random() * 890);
     bookings.unshift({
       id,
       patientName: bookMatch[1].trim(),
+      phone: "",
       specialty: bookMatch[2].trim(),
       timeSlot: bookMatch[3].trim(),
-      symptoms: bookMatch[4].trim(),
+      symptoms: `${bookMatch[4].trim()} | ${bookMatch[5].trim()}`,
+      status: "Confirmed"
+    });
+    spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
+  } else if (bookShortMatch) {
+    const id = "MC-" + Math.floor(102 + Math.random() * 890);
+    bookings.unshift({
+      id,
+      patientName: bookShortMatch[1].trim(),
+      phone: "",
+      specialty: bookShortMatch[2].trim(),
+      timeSlot: bookShortMatch[3].trim(),
+      symptoms: bookShortMatch[4].trim(),
       status: "Confirmed"
     });
     spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
@@ -134,6 +172,109 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
+// 1. Live State API (Smooth 3s dashboard updates without breaking browser voice session)
+app.get("/api/state", (req, res) => {
+  res.json({
+    bookings,
+    emergencyAlerts,
+    liveTranscripts,
+    queueWaitTimes,
+    emergencyDelayActive,
+    outboundReady: Boolean(
+      process.env.TWILIO_ACCOUNT_SID &&
+        process.env.TWILIO_AUTH_TOKEN &&
+        process.env.TWILIO_PHONE_NUMBER
+    )
+  });
+});
+
+// 2. Live Browser Voice & Text Simulator API (For Judges & Instant Testing)
+const webSessions = new Map();
+app.post("/api/chat", async (req, res) => {
+  const sessionId = req.body?.sessionId || "web-judge";
+  const userMessage = (req.body?.message || "").trim();
+  if (!userMessage) return res.status(400).json({ error: "Empty message" });
+
+  try {
+    logTranscript("Web Caller", userMessage);
+    const history = webSessions.get(sessionId) || [];
+    history.push({ role: "user", parts: [{ text: userMessage }] });
+    const reply = await generateAgentReply(history);
+    webSessions.set(sessionId, history);
+    res.json({ reply });
+  } catch (err) {
+    console.error("Web Chat Error:", err);
+    logTranscript("System Error", err?.message || "Unknown API error");
+    res.status(500).json({ error: err?.message || "Agent error" });
+  }
+});
+
+// 3. Outbound AI Reminder Call Trigger (Dashboard -> Patient Phone)
+app.post("/api/outbound-call", async (req, res) => {
+  const toNumber = (req.body?.phone || "").trim();
+  const bookingId = (req.body?.bookingId || "MC-101").trim();
+  const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim();
+  const token = (process.env.TWILIO_AUTH_TOKEN || "").trim();
+  const fromNumber = (process.env.TWILIO_PHONE_NUMBER || "").trim();
+
+  if (!sid || !token || !fromNumber) {
+    return res.status(400).json({
+      error: "Add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_PHONE_NUMBER in Vercel to place outbound calls."
+    });
+  }
+  if (!toNumber.startsWith("+")) {
+    return res.status(400).json({ error: "Enter phone number with country code, e.g. +919876543210" });
+  }
+
+  try {
+    const host = req.headers.host;
+    const reminderUrl = `https://${host}/reminder?bookingId=${encodeURIComponent(bookingId)}`;
+    const params = new URLSearchParams({
+      To: toNumber,
+      From: fromNumber,
+      Url: reminderUrl
+    });
+    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
+    const twilioRes = await fetch(
+      `https://twilio.com{sid}/Calls.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: params.toString()
+      }
+    );
+    const data = await twilioRes.json();
+    if (!twilioRes.ok) {
+      return res.status(400).json({ error: data.message || "Twilio outbound call failed" });
+    }
+    logTranscript("System Outbound", `Placed AI reminder call to ${toNumber} for ${bookingId}`);
+    res.json({ ok: true, callSid: data.sid });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || "Outbound call error" });
+  }
+});
+
+// 4. TwiML for Outbound AI Reminder Call
+app.all(["/reminder", "//reminder"], (req, res) => {
+  const bookingId = req.query?.bookingId || "MC-101";
+  const booking = bookings.find((b) => b.id === bookingId) || bookings[0];
+  const msg = booking
+    ? `Hello ${booking.patientName}! This is Maya calling from MediCare Clinic with a reminder for your ${booking.specialty} appointment today at ${booking.timeSlot}. Please bring any previous medical reports. Say confirm to keep your slot, or tell me if you need to reschedule.`
+    : "Hello! This is Maya calling from MediCare Clinic to remind you of your upcoming appointment. How can I assist you?";
+  logTranscript("Maya Outbound Call", msg);
+
+  res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" language="en-IN" speechTimeout="auto" action="/trial" method="POST">
+    <Say>${escapeXml(msg)}</Say>
+  </Gather>
+</Response>`);
+});
+
+// 5. Hackathon Primary Route: Twilio ConversationRelay (WebSocket)
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
   const greeting = "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
@@ -147,6 +288,7 @@ app.all(["/twiml", "//twiml"], (req, res) => {
 </Response>`);
 });
 
+// 6. Inbound Voice Route (<Gather> + <Say>)
 const trialSessions = new Map();
 app.all(["/trial", "//trial"], async (req, res) => {
   const callSid = req.body?.CallSid || "default";
@@ -166,7 +308,7 @@ app.all(["/trial", "//trial"], async (req, res) => {
   }
 
   try {
-    logTranscript("Caller", userSpeech);
+    logTranscript("Phone Caller", userSpeech);
     const history = trialSessions.get(callSid) || [];
     history.push({ role: "user", parts: [{ text: userSpeech }] });
     const reply = await generateAgentReply(history);
@@ -185,103 +327,274 @@ app.all(["/trial", "//trial"], async (req, res) => {
   }
 });
 
+// 7. Autonomous Smart Clinic Command Center Dashboard
 app.get("/", (req, res) => {
-  const alertHtml = emergencyAlerts.length
-    ? `<div class="alert-box">
-        <strong>🚨 CRITICAL EMERGENCY TRIAGE ALERT (${emergencyAlerts.length})</strong>
-        ${emergencyAlerts.map((a) => `<div class="alert-item">[${a.time}] <strong>${a.id} — ${a.patientName}:</strong> ${a.symptoms}</div>`).join("")}
-      </div>`
-    : "";
-
-  const rows = bookings
-    .map((b) => {
-      const badgeClass = b.status === "Cancelled" ? "status-cancel" : b.status === "Rescheduled" ? "status-resched" : "status-ok";
-      return `<tr>
-        <td><strong>${b.id}</strong></td>
-        <td>${b.patientName}</td>
-        <td>${b.specialty}</td>
-        <td>${b.timeSlot}</td>
-        <td><em>${b.symptoms}</em></td>
-        <td><span class="pill ${badgeClass}">${b.status}</span></td>
-      </tr>`;
-    })
-    .join("");
-
-  const transcriptHtml = liveTranscripts.length
-    ? liveTranscripts
-        .map(
-          (t) =>
-            `<div class="msg ${t.role.includes("Caller") ? "caller" : "ai"}">
-              <span class="meta">${t.role} • ${t.time}</span>
-              <div>${t.text}</div>
-            </div>`
-        )
-        .join("")
-    : `<p class="empty">No active call transcript yet. Place a call to see live dialogue here.</p>`;
-
   res.send(`<!DOCTYPE html>
 <html>
 <head>
-  <title>MediCare AI — Smart Clinic Command Center</title>
+  <title>MediCare AI — Autonomous Clinic Voice Command Center</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="refresh" content="5" />
   <style>
-    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 28px auto; padding: 0 16px; background: #f1f5f9; color: #0f172a; }
-    .card { background: white; padding: 22px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 20px; }
-    .badge { background: #dcfce7; color: #166534; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
-    h1 { margin: 12px 0 6px; font-size: 24px; }
-    h2 { margin: 0 0 14px; font-size: 18px; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
-    .stat { background: #f8fafc; padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 14px; background: #f1f5f9; color: #0f172a; }
+    .card { background: white; padding: 20px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 18px; }
+    .badge { background: #dcfce7; color: #166534; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-block; }
+    h1 { margin: 10px 0 6px; font-size: 23px; }
+    h2 { margin: 0 0 12px; font-size: 17px; display: flex; align-items: center; justify-content: space-between; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; }
     .stat-val { font-size: 22px; font-weight: 800; color: #0284c7; }
-    .alert-box { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 16px; border-radius: 12px; margin-bottom: 20px; }
-    .alert-item { margin-top: 8px; font-size: 15px; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    .btn { background: #0284c7; color: white; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn:hover { background: #0369a1; }
+    .btn-mic { background: #16a34a; width: 100%; padding: 12px; font-size: 15px; }
+    .btn-mic.listening { background: #dc2626; }
+    .input-row { display: flex; gap: 8px; margin-top: 10px; }
+    input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; width: 100%; box-sizing: border-box; }
+    .queue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .q-item { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; border-radius: 10px; }
+    .q-time { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .q-delay { color: #dc2626; }
+    .alert-box { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 16px; border-radius: 12px; margin-bottom: 18px; }
+    .delay-banner { background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
     th { color: #475569; font-weight: 600; }
-    .pill { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .pill { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
     .status-ok { background: #dcfce7; color: #166534; }
     .status-resched { background: #fef9c3; color: #854d0e; }
     .status-cancel { background: #fee2e2; color: #991b1b; }
-    .msg { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 14px; }
+    .msg { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 13px; }
     .msg.caller { background: #eff6ff; border-left: 4px solid #3b82f6; }
     .msg.ai { background: #f8fafc; border-left: 4px solid #10b981; }
     .meta { font-size: 11px; font-weight: 700; color: #64748b; display: block; margin-bottom: 3px; }
-    .empty { color: #64748b; font-size: 14px; }
+    .status-note { font-size: 12px; color: #475569; margin-top: 8px; }
   </style>
 </head>
 <body>
   <div class="card">
-    <span class="badge">● Live Voice Agent &amp; Triage Active</span>
-    <h1>MediCare AI — Smart Clinic Voice Command Center</h1>
-    <p>Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash</strong> (Emergency Triage, Clinical Briefs &amp; Live Transcript).</p>
+    <span class="badge">● Autonomous Voice AI &amp; Triage Engine Active</span>
+    <h1>MediCare AI — Smart Clinic Command Center</h1>
+    <p style="margin:0;color:#475569;font-size:14px;">Powered by <strong>Twilio ConversationRelay</strong> &amp; <strong>Google Gemini 2.5 Flash</strong> — Inbound/Outbound Voice, Emergency Triage, AI SOAP Notes &amp; Live Web Simulator.</p>
     <div class="stats">
-      <div class="stat"><div class="stat-val">${bookings.length}</div><div>Total Appointments</div></div>
-      <div class="stat"><div class="stat-val" style="color:${emergencyAlerts.length ? "#dc2626" : "#16a34a"}">${emergencyAlerts.length}</div><div>Emergency Alerts</div></div>
-      <div class="stat"><div class="stat-val">5</div><div>Clinic Specialties</div></div>
+      <div class="stat"><div class="stat-val" id="statBookings">1</div><div>Appointments</div></div>
+      <div class="stat"><div class="stat-val" id="statAlerts" style="color:#16a34a">0</div><div>Emergency Alerts</div></div>
+      <div class="stat"><div class="stat-val" id="statAvgWait">10m</div><div>Avg Queue Wait</div></div>
     </div>
   </div>
 
-  ${alertHtml}
+  <div id="emergencyContainer"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>🎙️ Live Browser Voice Simulator</h2>
+      <p style="font-size:13px;color:#475569;margin-top:0;">Judges &amp; testers: speak directly into your mic or type below to test Maya live without dialing.</p>
+      <button id="micBtn" class="btn btn-mic" onclick="toggleMic()">🎙️ Start Live Voice Chat with Maya</button>
+      <div class="input-row">
+        <input id="chatInput" type="text" placeholder="Or type: I have severe chest pain / Book Dentist at 5 PM..." onkeydown="if(event.key==='Enter') sendTextChat()" />
+        <button class="btn" onclick="sendTextChat()">Send</button>
+      </div>
+      <div id="simStatus" class="status-note">Ready. Click the green button to speak in English or Hindi.</div>
+    </div>
+
+    <div class="card">
+      <h2>📞 Outbound AI Reminder Call</h2>
+      <p style="font-size:13px;color:#475569;margin-top:0;">Trigger Maya to autonomously call a patient's phone and confirm their visit &amp; pre-visit prep.</p>
+      <div class="input-row">
+        <select id="bookingSelect" style="max-width:130px;"><option value="MC-101">MC-101</option></select>
+        <input id="outboundPhone" type="tel" placeholder="+919876543210" />
+      </div>
+      <button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
+      <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice REST API.</div>
+    </div>
+  </div>
 
   <div class="card">
-    <h2>Scheduled Appointments &amp; Doctor Clinical Briefs</h2>
+    <h2>⏱️ Live Doctor Queue &amp; Dynamic Wait-Time Engine</h2>
+    <div id="delayBanner"></div>
+    <div id="queueGrid" class="queue-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>🩺 Scheduled Appointments, AI SOAP Notes &amp; Pre-Visit Prep</h2>
     <div style="overflow-x:auto;">
       <table>
-        <thead><tr><th>ID</th><th>Patient</th><th>Specialty</th><th>Time</th><th>Doctor Clinical Brief</th><th>Status</th></tr></thead>
-        <tbody>${rows}</tbody>
+        <thead><tr><th>ID</th><th>Patient</th><th>Specialty</th><th>Time</th><th>AI SOAP Note &amp; Pre-Visit Prep</th><th>Status</th></tr></thead>
+        <tbody id="bookingsBody"></tbody>
       </table>
     </div>
   </div>
 
   <div class="card">
-    <h2>Live Call Transcript (Auto-Updates Every 5s)</h2>
-    ${transcriptHtml}
+    <h2>💬 Real-Time Call &amp; Triage Transcript</h2>
+    <div id="transcriptFeed"><p style="color:#64748b;font-size:13px;">Waiting for live voice or phone interaction...</p></div>
   </div>
+
+  <script>
+    var webSessionId = "judge-" + Math.random().toString(36).slice(2, 8);
+    var recognition = null;
+    var isListening = false;
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      var utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-IN";
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function sendToMaya(text) {
+      if (!text) return;
+      document.getElementById("simStatus").textContent = "You: " + text + " (Maya is thinking...)";
+      try {
+        var res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: webSessionId, message: text })
+        });
+        var data = await res.json();
+        if (data.reply) {
+          document.getElementById("simStatus").textContent = "Maya: " + data.reply;
+          speakText(data.reply);
+          refreshState();
+        } else {
+          document.getElementById("simStatus").textContent = "Error: " + (data.error || "Unknown error");
+        }
+      } catch (e) {
+        document.getElementById("simStatus").textContent = "Network error: " + e.message;
+      }
+    }
+
+    function sendTextChat() {
+      var inp = document.getElementById("chatInput");
+      var val = inp.value.trim();
+      if (!val) return;
+      inp.value = "";
+      sendToMaya(val);
+    }
+
+    function toggleMic() {
+      var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        document.getElementById("simStatus").textContent = "Voice mic not supported in this browser—please use the text box below.";
+        return;
+      }
+      var btn = document.getElementById("micBtn");
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = "en-IN";
+      recognition.interimResults = false;
+      recognition.onstart = function() {
+        isListening = true;
+        btn.classList.add("listening");
+        btn.textContent = "🛑 Listening... Speak Now (Click to Stop)";
+        document.getElementById("simStatus").textContent = "Listening to your microphone...";
+      };
+      recognition.onresult = function(event) {
+        var transcript = event.results[0][0].transcript;
+        sendToMaya(transcript);
+      };
+      recognition.onerror = function(event) {
+        document.getElementById("simStatus").textContent = "Mic notice: " + event.error + " (You can also type below).";
+      };
+      recognition.onend = function() {
+        isListening = false;
+        btn.classList.remove("listening");
+        btn.textContent = "🎙️ Start Live Voice Chat with Maya";
+      };
+      recognition.start();
+    }
+
+    async function triggerOutboundCall() {
+      var phone = document.getElementById("outboundPhone").value.trim();
+      var bookingId = document.getElementById("bookingSelect").value;
+      var st = document.getElementById("outboundStatus");
+      st.textContent = "Initiating Twilio outbound AI call...";
+      try {
+        var res = await fetch("/api/outbound-call", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phone, bookingId: bookingId })
+        });
+        var data = await res.json();
+        if (data.ok) {
+          st.textContent = "✅ Call initiated! Ringing " + phone + " (SID: " + data.callSid + ")";
+          refreshState();
+        } else {
+          st.textContent = "⚠️ " + (data.error || "Could not place call");
+        }
+      } catch (e) {
+        st.textContent = "Error: " + e.message;
+      }
+    }
+
+    async function refreshState() {
+      try {
+        var res = await fetch("/api/state");
+        var s = await res.json();
+        document.getElementById("statBookings").textContent = s.bookings.length;
+        var alEl = document.getElementById("statAlerts");
+        alEl.textContent = s.emergencyAlerts.length;
+        alEl.style.color = s.emergencyAlerts.length ? "#dc2626" : "#16a34a";
+
+        var waits = Object.values(s.queueWaitTimes);
+        var avg = Math.round(waits.reduce(function(a, b) { return a + b; }, 0) / waits.length);
+        document.getElementById("statAvgWait").textContent = avg + "m";
+
+        var emgDiv = document.getElementById("emergencyContainer");
+        if (s.emergencyAlerts.length) {
+          emgDiv.innerHTML = '<div class="alert-box"><strong>🚨 CRITICAL EMERGENCY TRIAGE ALERT (' + s.emergencyAlerts.length + ')</strong>' +
+            s.emergencyAlerts.map(function(a) {
+              return '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.id + ' — ' + a.patientName + ':</strong> ' + a.symptoms + '</div>';
+            }).join("") + '</div>';
+        } else {
+          emgDiv.innerHTML = "";
+        }
+
+        document.getElementById("delayBanner").innerHTML = s.emergencyDelayActive
+          ? '<div class="delay-banner">⚠️ Dynamic Queue Auto-Adjusted: +15 mins added across all specialties due to active Emergency Triage escalation.</div>'
+          : "";
+
+        document.getElementById("queueGrid").innerHTML = Object.keys(s.queueWaitTimes).map(function(spec) {
+          var mins = s.queueWaitTimes[spec];
+          return '<div class="q-item"><div style="font-size:12px;color:#475569;font-weight:600;">' + spec + '</div>' +
+            '<div class="q-time ' + (s.emergencyDelayActive ? 'q-delay' : '') + '">' + mins + ' mins</div></div>';
+        }).join("");
+
+        var sel = document.getElementById("bookingSelect");
+        var curVal = sel.value;
+        sel.innerHTML = s.bookings.map(function(b) {
+          return '<option value="' + b.id + '">' + b.id + ' (' + b.patientName + ')</option>';
+        }).join("");
+        if (curVal) sel.value = curVal;
+
+        document.getElementById("bookingsBody").innerHTML = s.bookings.map(function(b) {
+          var cls = b.status === "Cancelled" ? "status-cancel" : (b.status === "Rescheduled" ? "status-resched" : "status-ok");
+          return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty +
+            '</td><td>' + b.timeSlot + '</td><td><em>' + b.symptoms + '</em></td><td><span class="pill ' + cls + '">' + b.status + '</span></td></tr>';
+        }).join("");
+
+        if (s.liveTranscripts.length) {
+          document.getElementById("transcriptFeed").innerHTML = s.liveTranscripts.map(function(t) {
+            var isCaller = t.role.indexOf("Caller") !== -1;
+            return '<div class="msg ' + (isCaller ? 'caller' : 'ai') + '"><span class="meta">' + t.role + ' • ' + t.time + '</span><div>' + t.text + '</div></div>';
+          }).join("");
+        }
+      } catch (e) {}
+    }
+
+    refreshState();
+    setInterval(refreshState, 3000);
+  </script>
 </body>
 </html>`);
 });
 
+// 8. WebSocket Server for Twilio ConversationRelay
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
@@ -291,7 +604,7 @@ wss.on("connection", (ws) => {
     try {
       const msg = JSON.parse(raw.toString());
       if (msg.type === "prompt" && msg.last) {
-        logTranscript("Caller", msg.voicePrompt);
+        logTranscript("Phone Caller", msg.voicePrompt);
         history.push({ role: "user", parts: [{ text: msg.voicePrompt }] });
         const reply = await generateAgentReply(history);
         ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
@@ -304,7 +617,7 @@ wss.on("connection", (ws) => {
 
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
-  server.listen(PORT, () => console.log(`MediCare AI running on port ${PORT}`));
+  server.listen(PORT, () => console.log(`MediCare AI Autonomous Command Center running on port ${PORT}`));
 }
 
 export default server;
