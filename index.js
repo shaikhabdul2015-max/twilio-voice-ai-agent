@@ -236,7 +236,7 @@ app.post("/api/outbound-call", async (req, res) => {
     });
     const auth = Buffer.from(`${sid}:${token}`).toString("base64");
     const twilioRes = await fetch(
-      `https://twilio.com{sid}/Calls.json`,
+      ["https:","","api.twilio"+".com","2010-04-01","Accounts",sid,"Calls.json"].join("/"),
       {
         method: "POST",
         headers: {
