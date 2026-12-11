@@ -282,3 +282,210 @@ app.all(["/twiml", "//twiml"], (req, res) => {
 
 const trialSessions = new Map();
 app.all(["/trial", "//trial"], async (req, res) => {
+  const callSid = req.body?.CallSid || "default";
+  const userSpeech = req.body?.SpeechResult;
+
+  if (!userSpeech) {
+    trialSessions.set(callSid, []);
+    const greeting = "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
+    logTranscript("Maya (AI)", greeting);
+
+    return res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" language="en-IN" speechTimeout="auto" action="/trial">
+    <Say>${escapeXml(greeting)}</Say>
+  </Gather>
+</Response>`);
+  }
+
+  try {
+    logTranscript("Phone Caller", userSpeech);
+    const history = trialSessions.get(callSid) || [];
+    history.push({ role: "user", parts: [{ text: userSpeech }] });
+    const reply = await generateAgentReply(history);
+    trialSessions.set(callSid, history);
+
+    res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" language="en-IN" speechTimeout="auto" action="/trial">
+    <Say>${escapeXml(reply)}</Say>
+  </Gather>
+</Response>`);
+  } catch (err) {
+    console.error("Trial Error:", err);
+    logTranscript("System Error", err?.message || "Unknown API error");
+    res.type("text/xml").send(`<Response><Say>Sorry, please try again.</Say></Response>`);
+  }
+});
+
+// 7. Autonomous Smart Clinic Command Center Dashboard
+app.get("/", (req, res) => {
+  res.send(`<!DOCTYPE html>
+<html>
+<head>
+  <title>MediCare AI – Autonomous Clinic Voice Command Center</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 960px; margin: 0 auto; padding: 16px; background: #f1f5f9; color: #0f172a; }
+    .card { background: white; padding: 20px; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); margin-bottom: 18px; }
+    .badge { background: #dcfce7; color: #166534; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-block; }
+    h1 { margin: 10px 0 6px; font-size: 23px; }
+    h2 { margin: 0 0 12px; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { background: #f8fafc; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .stat-val { font-size: 22px; font-weight: 800; color: #0284c7; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    .btn { background: #0284c7; color: white; border: none; padding: 11px 16px; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .btn:hover { background: #0369a1; }
+    .btn-mic { background: #16a34a; width: 100%; padding: 12px; font-size: 15px; }
+    .btn-mic.listening { background: #dc2626; }
+    .input-row { display: flex; gap: 8px; margin-top: 10px; }
+    input, select { padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; width: 100%; }
+    .queue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .q-item { background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 10px; }
+    .q-time { font-size: 18px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .q-delay { color: #dc2626; }
+    .alert-box { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 14px; border-radius: 10px; margin-bottom: 16px; }
+    .delay-banner { background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2e8f0; }
+    th { color: #475569; font-weight: 600; }
+    .pill { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .status-ok { background: #dcfce7; color: #166534; }
+    .status-resched { background: #fef9c3; color: #854d0e; }
+    .status-cancel { background: #fee2e2; color: #991b1b; }
+    .msg { padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; font-size: 13px; }
+    .msg.caller { background: #eff6ff; border-left: 4px solid #3b82f6; }
+    .msg.ai { background: #f8fafc; border-left: 4px solid #10b981; }
+    .meta { font-size: 11px; font-weight: 700; color: #64748b; display: block; margin-bottom: 3px; }
+    .status-note { font-size: 12px; color: #475569; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">● Autonomous Voice AI &amp; Triage Engine Active</span>
+    <h1>MediCare AI – Smart Clinic Command Center</h1>
+    <p style="margin:0;color:#475569;font-size:14px;">Powered by Twilio ConversationRelay &amp; Google Gemini 3.5 Flash Lite – Bilingual Voice, Emergency Triage &amp; AI SOAP Notes.</p>
+    <div class="stats">
+      <div class="stat"><div class="stat-val" id="statBookings">1</div><div>Appointments</div></div>
+      <div class="stat"><div class="stat-val" id="statAlerts" style="color:#16a34a;">0</div><div>Emergency Alerts</div></div>
+      <div class="stat"><div class="stat-val" id="statAvgWait">11m</div><div>Avg Queue Wait</div></div>
+    </div>
+  </div>
+
+  <div id="emergencyContainer"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>🎙️ Live Browser Voice Simulator</h2>
+      <p style="font-size:13px;color:#475569;margin-top:0;">Speak directly into your mic or type below to test Maya live.</p>
+      <button id="micBtn" class="btn btn-mic" onclick="toggleMic()">🎙️ Start Live Voice Chat with Maya</button>
+      <div class="input-row">
+        <input id="chatInput" type="text" placeholder="Or type: I have severe chest pain / Book dentist" onkeydown="if(event.key==='Enter') sendTextChat()">
+        <button class="btn" onclick="sendTextChat()">Send</button>
+      </div>
+      <div id="simStatus" class="status-note">Ready. Click the green button to talk or type above.</div>
+    </div>
+
+    <div class="card">
+      <h2>📞 Outbound AI Reminder Call</h2>
+      <p style="font-size:13px;color:#475569;margin-top:0;">Trigger Maya to autonomously call a patient phone and confirm their visit.</p>
+      <div class="input-row">
+        <select id="bookingSelect" style="max-width:140px;"><option value="MC-101">MC-101 (Rahul)</option></select>
+        <input id="outboundPhone" type="tel" placeholder="+919876543210">
+      </div>
+      <button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
+      <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>⏱️ Live Doctor Queue &amp; Dynamic Wait-Time Engine</h2>
+    <div id="delayBanner"></div>
+    <div id="queueGrid" class="queue-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="justify-content:space-between;">
+      <span>🩺 Scheduled Appointments &amp; AI SOAP Notes</span>
+      <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="exportCSV()">📥 Export CSV</button>
+    </h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>ID</th><th>Patient</th><th>Specialty</th><th>Time</th><th>AI SOAP Note &amp; Pre-Visit Prep</th><th>Status</th></tr></thead>
+        <tbody id="bookingsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💬 Real-Time Call &amp; Triage Transcript</h2>
+    <div id="transcriptFeed"><p style="color:#64748b;font-size:13px;">Waiting for incoming call or simulator test...</p></div>
+  </div>
+
+  <script>
+    var webSessionId = "judge-" + Math.random().toString(36).slice(2, 8);
+    var recognition = null;
+    var isListening = false;
+    var lastAlertCount = 0;
+    var latestBookings = [];
+
+    function playEmergencyBeep() {
+      try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (e) {}
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      var utter = new SpeechSynthesisUtterance(text);
+      utter.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+      utter.rate = 1.02;
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function sendToMaya(text) {
+      if (!text) return;
+      document.getElementById("simStatus").textContent = "You: " + text + " — Maya is thinking...";
+      try {
+        var res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: webSessionId, message: text })
+        });
+        var data = await res.json();
+        if (data.reply) {
+          document.getElementById("simStatus").textContent = "Maya replied!";
+          speakText(data.reply);
+          refreshState();
+        } else {
+          document.getElementById("simStatus").textContent = "Error: " + (data.error || "Failed");
+        }
+      } catch (e) {
+        document.getElementById("simStatus").textContent = "Network error.";
+      }
+    }
+
+    function sendTextChat() {
+      var inp = document.getElementById("chatInput");
+      var val = inp.value.trim();
+      if (!val) return;
+      inp.value = "";
+      sendToMaya(val);
+    }
+
+    function toggleMic() {
+      var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        document.getElementById("simStatus").textContent = "Voice mic not supported in this browser. Please type below.";
+        return;
+      }
+      var btn = document.getElementById("micBtn");
