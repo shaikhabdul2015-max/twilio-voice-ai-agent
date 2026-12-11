@@ -455,7 +455,8 @@ app.get("/", (req, res) => {
 
     async function sendToMaya(text) {
       if (!text) return;
-      document.getElementById("simStatus").textContent = "You: " + text + " — Maya is thinking...";
+      document.getElementById("simStatus").textContent = "You: " + text + " - Maya is thinking...";
+
       try {
         var res = await fetch("/api/chat", {
           method: "POST",
