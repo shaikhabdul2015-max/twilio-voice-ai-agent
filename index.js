@@ -7,7 +7,6 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
-// Updated Gemini Endpoint (Fixes 404 Error)
 const GEMINI_ENDPOINT = [
   "https:",
   "",
@@ -170,7 +169,6 @@ function escapeXml(str) {
     .replace(/'/g, "&apos;");
 }
 
-// 1. Live State API
 app.get("/api/state", (req, res) => {
   res.json({
     bookings,
@@ -186,7 +184,6 @@ app.get("/api/state", (req, res) => {
   });
 });
 
-// 2. Live Browser Voice & Text Simulator API
 const webSessions = new Map();
 app.post("/api/chat", async (req, res) => {
   const sessionId = req.body?.sessionId || "web-judge";
@@ -207,7 +204,6 @@ app.post("/api/chat", async (req, res) => {
   }
 });
 
-// 3. Outbound AI Reminder Call Trigger
 app.post("/api/outbound-call", async (req, res) => {
   const toNumber = (req.body?.phone || "").trim();
   const bookingId = (req.body?.bookingId || "MC-101").trim();
@@ -255,7 +251,6 @@ app.post("/api/outbound-call", async (req, res) => {
   }
 });
 
-// 4. TwiML for Outbound AI Reminder Call
 app.all(["/reminder", "//reminder"], (req, res) => {
   const bookingId = req.query?.bookingId || "MC-101";
   const booking = bookings.find((b) => b.id === bookingId) || bookings[0];
@@ -272,7 +267,6 @@ app.all(["/reminder", "//reminder"], (req, res) => {
 </Response>`);
 });
 
-// 5. Twilio ConversationRelay (WebSocket)
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
   const greeting = "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
@@ -281,3 +275,10 @@ app.all(["/twiml", "//twiml"], (req, res) => {
   res.type("text/xml").send(`<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
+    <ConversationRelay url="wss://${host}/ws" welcomeGreeting="${escapeXml(greeting)}" />
+  </Connect>
+</Response>`);
+});
+
+const trialSessions = new Map();
+app.all(["/trial", "//trial"], async (req, res) => {
