@@ -447,7 +447,8 @@ app.get("/", (req, res) => {
       if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
       var utter = new SpeechSynthesisUtterance(text);
-      utter.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+     utter.lang = "en-IN";
+ 
       utter.rate = 1.02;
       window.speechSynthesis.speak(utter);
     }
