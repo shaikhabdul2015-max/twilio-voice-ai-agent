@@ -489,3 +489,155 @@ app.get("/", (req, res) => {
         return;
       }
       var btn = document.getElementById("micBtn");
+      if (isListening && recognition) { recognition.stop(); return; }
+      recognition = new SpeechRec();
+      recognition.lang = "en-IN";
+      recognition.interimResults = false;
+      recognition.onstart = function () {
+        isListening = true;
+        btn.classList.add("listening");
+        btn.textContent = "Listening... Speak Now (Click to Stop)";
+        document.getElementById("simStatus").textContent = "Listening to your voice...";
+      };
+      recognition.onresult = function (event) {
+        var transcript = event.results[0][0].transcript;
+        sendToMaya(transcript);
+      };
+      recognition.onerror = function (event) {
+        document.getElementById("simStatus").textContent = "Mic note: " + event.error;
+      };
+      recognition.onend = function () {
+        isListening = false;
+        btn.classList.remove("listening");
+        btn.textContent = "Start Live Voice Chat with Maya";
+      };
+      recognition.start();
+    }
+
+    async function triggerOutboundCall() {
+      var phone = document.getElementById("outboundPhone").value.trim();
+      var bookingId = document.getElementById("bookingSelect").value;
+      var st = document.getElementById("outboundStatus");
+      st.textContent = "Initiating Twilio outbound AI call...";
+      try {
+        var res = await fetch("/api/outbound-call", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phone, bookingId: bookingId })
+        });
+        var data = await res.json();
+        if (data.ok) {
+          st.textContent = "Call initiated! Ringing " + phone + "...";
+          refreshState();
+        } else {
+          st.textContent = "Warning: " + (data.error || "Could not place call");
+        }
+      } catch (e) {
+        st.textContent = "Error: " + e.message;
+      }
+    }
+
+    function exportCSV() {
+      if (!latestBookings.length) return;
+      var csv = "ID,Patient,Specialty,Time,Symptoms_SOAP,Status\n";
+      latestBookings.forEach(function (b) {
+        csv += [b.id, b.patientName, b.specialty, b.timeSlot, '"' + (b.symptoms || "").replace(/"/g, '""') + '"', b.status].join(",") + "\n";
+      });
+      var blob = new Blob([csv], { type: "text/csv" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "medicare-appointments.csv";
+      a.click();
+    }
+
+    async function refreshState() {
+      try {
+        var res = await fetch("/api/state");
+        var s = await res.json();
+        latestBookings = s.bookings || [];
+        document.getElementById("statBookings").textContent = s.bookings.length;
+        var alEl = document.getElementById("statAlerts");
+        alEl.textContent = s.emergencyAlerts.length;
+        alEl.style.color = s.emergencyAlerts.length ? "#dc2626" : "#16a34a";
+
+        if (s.emergencyAlerts.length > lastAlertCount) { playEmergencyBeep(); }
+        lastAlertCount = s.emergencyAlerts.length;
+
+        var waits = Object.values(s.queueWaitTimes);
+        var avg = Math.round(waits.reduce(function (a, b) { return a + b; }, 0) / waits.length);
+        document.getElementById("statAvgWait").textContent = avg + "m";
+
+        var emgDiv = document.getElementById("emergencyContainer");
+        if (s.emergencyAlerts.length) {
+          emgDiv.innerHTML = '<div class="alert-box"><strong>CRITICAL TRIAGE EMERGENCY ALERT</strong>' +
+            s.emergencyAlerts.map(function (a) {
+              return '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>';
+            }).join("") + '</div>';
+        } else { emgDiv.innerHTML = ""; }
+
+        document.getElementById("delayBanner").innerHTML = s.emergencyDelayActive
+          ? '<div class="delay-banner">Dynamic Queue Auto-Adjusted (+15 mins) due to active emergency triage priority.</div>'
+          : "";
+
+        document.getElementById("queueGrid").innerHTML = Object.keys(s.queueWaitTimes).map(function (spec) {
+          var mins = s.queueWaitTimes[spec];
+          return '<div class="q-item"><div style="font-size:12px;color:#475569;font-weight:700;">' + spec + '</div>' +
+            '<div class="q-time ' + (s.emergencyDelayActive ? 'q-delay' : '') + '">' + mins + ' mins</div></div>';
+        }).join("");
+
+        var sel = document.getElementById("bookingSelect");
+        var curVal = sel.value;
+        sel.innerHTML = s.bookings.map(function (b) {
+          return '<option value="' + b.id + '">' + b.id + ' (' + b.patientName + ')</option>';
+        }).join("");
+        if (curVal) sel.value = curVal;
+
+        document.getElementById("bookingsBody").innerHTML = s.bookings.map(function (b) {
+          var cls = b.status === "Cancelled" ? "status-cancel" : (b.status === "Rescheduled" ? "status-resched" : "status-ok");
+          return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty +
+            '</td><td>' + b.timeSlot + '</td><td><em>' + b.symptoms + '</em></td><td><span class="pill ' + cls + '">' + b.status + '</span></td></tr>';
+        }).join("");
+
+        if (s.liveTranscripts.length) {
+          document.getElementById("transcriptFeed").innerHTML = s.liveTranscripts.map(function (t) {
+            var isCaller = t.role.indexOf("Caller") !== -1;
+            return '<div class="msg ' + (isCaller ? 'caller' : 'ai') + '"><span class="meta">' + t.role + ' • ' + t.time + '</span>' + t.text + '</div>';
+          }).join("");
+        }
+      } catch (e) {}
+    }
+
+    refreshState();
+    setInterval(refreshState, 3000);
+  </script>
+</body>
+</html>`);
+});
+
+// 8. WebSocket Server for Twilio ConversationRelay
+const server = createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
+
+wss.on("connection", (ws) => {
+  const history = [];
+  ws.on("message", async (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === "prompt" && msg.last) {
+        logTranscript("Phone Caller", msg.voicePrompt);
+        history.push({ role: "user", parts: [{ text: msg.voicePrompt }] });
+        const reply = await generateAgentReply(history);
+        ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
+      }
+    } catch (err) {
+      console.error("WebSocket Error:", err);
+    }
+  });
+});
+
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 3000;
+  server.listen(PORT, () => console.log(`MediCare AI Autonomous Command Center running on port ${PORT}`));
+}
+
+export default server;
