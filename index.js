@@ -13,7 +13,7 @@ const GEMINI_ENDPOINT = [
   "generativelanguage" + ".googleapis" + ".com",
   "v1beta",
   "models",
-  "gemini-2.5-flash:generateContent"
+  "gemini-3.5-flash:generateContent"
 ].join("/");
 
 const queueWaitTimes = {
