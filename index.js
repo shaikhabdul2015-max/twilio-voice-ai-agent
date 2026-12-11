@@ -538,18 +538,20 @@ app.get("/", (req, res) => {
       }
     }
 
-    function exportCSV() {
+        function exportCSV() {
       if (!latestBookings.length) return;
-      var csv = "ID,Patient,Specialty,Time,Symptoms_SOAP,Status\n";
+      var nl = String.fromCharCode(10);
+      var rows = ["ID,Patient,Specialty,Time,Symptoms_SOAP,Status"];
       latestBookings.forEach(function (b) {
-        csv += [b.id, b.patientName, b.specialty, b.timeSlot, '"' + (b.symptoms || "").replace(/"/g, '""') + '"', b.status].join(",") + "\n";
+        rows.push([b.id, b.patientName, b.specialty, b.timeSlot, '"' + (b.symptoms || "").split('"').join('""') + '"', b.status].join(","));
       });
-      var blob = new Blob([csv], { type: "text/csv" });
+      var blob = new Blob([rows.join(nl)], { type: "text/csv" });
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "medicare-appointments.csv";
       a.click();
     }
+
 
     async function refreshState() {
       try {
