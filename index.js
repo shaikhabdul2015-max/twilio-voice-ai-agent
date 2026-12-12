@@ -278,6 +278,18 @@ app.get("/api/state", (req, res) => {
   });
 });
 
+app.post("/api/resolve-emergency", (req, res) => {
+  emergencyAlerts = [];
+  emergencyDelayActive = false;
+  queueWaitTimes["General Physician"] = 10;
+  queueWaitTimes["Dentist"] = 5;
+  queueWaitTimes["Dermatologist"] = 10;
+  queueWaitTimes["Pediatrician"] = 15;
+  queueWaitTimes["Cardiologist"] = 15;
+  saveClinicData();
+  logTranscript("Clinic Admin", "Emergency resolved. Queue wait times normalized.");
+  res.json({ ok: true });
+});
 
 const webSessions = new Map();
 app.post("/api/chat", async (req, res) => {
