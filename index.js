@@ -744,6 +744,26 @@ app.get("/", (req, res) => {
         }
       } catch (e) {}
     }
+        async function resolveEmergency() {
+      await fetch("/api/resolve-emergency", { method: "POST" });
+      refreshState();
+    }
+
+    function openSlip(id) {
+      var b = latestBookings.find(function (x) { return x.id === id; });
+      if (!b) return;
+      var w = window.open("", "_blank", "width=460,height=540");
+      w.document.write('<div style="font-family:sans-serif;padding:24px;border:2px solid #0f172a;border-radius:12px;max-width:400px;margin:20px auto;">' +
+        '<h2 style="margin:0;color:#0f172a;">MediCare AI Clinic</h2><p style="color:#64748b;margin:4px 0 16px 0;">Digital OPD Token & Triage Summary</p>' +
+        '<hr/><h3>Token ID: ' + b.id + '</h3>' +
+        '<p><strong>Patient:</strong> ' + b.patientName + '</p>' +
+        '<p><strong>Doctor Specialty:</strong> ' + b.specialty + '</p>' +
+        '<p><strong>Time Slot:</strong> ' + b.timeSlot + '</p>' +
+        '<p><strong>Priority:</strong> ' + (b.urgency || "Routine") + '</p>' +
+        '<div style="background:#f1f5f9;padding:12px;border-radius:8px;margin-top:12px;"><strong>Clinical SOAP Note:</strong><br/>' + (b.symptoms || "General Checkup") + '</div>' +
+        '<button onclick="window.print()" style="margin-top:18px;width:100%;padding:10px;background:#2563eb;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">Print / Save PDF Slip</button></div>');
+    }
+
 
     refreshState();
     setInterval(refreshState, 3000);
