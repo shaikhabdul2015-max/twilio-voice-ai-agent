@@ -693,10 +693,10 @@ app.get("/", (req, res) => {
         document.getElementById("statAvgWait").textContent = avg + "m";
 
         var emgDiv = document.getElementById("emergencyContainer");
-        if (s.emergencyAlerts.length) {
+        if(s.emergencyAlerts.length) {
           emgDiv.innerHTML = '<div class="alert-box"><strong>CRITICAL TRIAGE EMERGENCY ALERT</strong>' +
             s.emergencyAlerts.map(function (a) {
-              return '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>';
+              ifreturn '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>';
             }).join("") + '</div>';
         } else { emgDiv.innerHTML = ""; }
 
