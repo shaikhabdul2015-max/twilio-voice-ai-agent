@@ -252,12 +252,24 @@ function escapeXml(str) {
 }
 
 app.get("/api/state", (req, res) => {
+  const slotStatus = {};
+  for (const [spec, slots] of Object.entries(DEFAULT_SLOTS)) {
+    const taken = bookings
+      .filter((b) => b.specialty.toLowerCase() === spec.toLowerCase() && (b.status === "Confirmed" || b.status === "Rescheduled"))
+      .map((b) => b.timeSlot.toLowerCase());
+    slotStatus[spec] = slots.map((s) => ({
+      time: s,
+      booked: taken.includes(s.toLowerCase())
+    }));
+  }
+
   res.json({
     bookings,
     emergencyAlerts,
     liveTranscripts,
     queueWaitTimes,
     emergencyDelayActive,
+    slotStatus,
     outboundReady: Boolean(
       process.env.TWILIO_ACCOUNT_SID &&
       process.env.TWILIO_AUTH_TOKEN &&
@@ -265,6 +277,7 @@ app.get("/api/state", (req, res) => {
     )
   });
 });
+
 
 const webSessions = new Map();
 app.post("/api/chat", async (req, res) => {
