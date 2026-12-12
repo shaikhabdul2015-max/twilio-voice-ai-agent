@@ -199,6 +199,10 @@ async function generateAgentReply(history, callerPhone = "") {
       timeSlot,
       symptoms,
       status: "Confirmed",
+            
+      urgency: /fever|pain|ache|infection|swelling|vomit|dizzy|बुखार|दर्द/i.test(symptoms) ? "Moderate" : "Routine"
+    
+
     });
     saveClinicData();
     spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
