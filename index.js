@@ -198,7 +198,7 @@ async function generateAgentReply(history, callerPhone = "") {
       specialty,
       timeSlot,
       symptoms,
-      status: "Confirmed"
+      status: "Confirmed",
     });
     saveClinicData();
     spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
