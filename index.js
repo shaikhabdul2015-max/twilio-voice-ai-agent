@@ -470,6 +470,10 @@ app.get("/", (req, res) => {
   </div>
 
   <div id="emergencyContainer"></div>
+<div class="card">
+  <h2 style="margin:0 0 10px 0;">Real-Time Doctor Slot Availability (Auto-Locking)</h2>
+  <div id="slotsContainer" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;"></div>
+</div>
 
   <div class="grid-2">
     <div class="card">
