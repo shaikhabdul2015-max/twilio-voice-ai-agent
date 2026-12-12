@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import fs from "node:fs";
 import express from "express";
 import { WebSocketServer } from "ws";
 import "dotenv/config";
@@ -13,8 +14,18 @@ const GEMINI_ENDPOINT = [
   "generativelanguage" + ".googleapis" + ".com",
   "v1beta",
   "models",
-  "gemini-3.5-flash-lite:generateContent"
+  "gemini-2.5-flash:generateContent"
 ].join("/");
+
+const DATA_FILE = "./clinic_data.json";
+
+const DEFAULT_SLOTS = {
+  "General Physician": ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
+  "Dentist": ["11:00 AM", "02:30 PM", "05:00 PM"],
+  "Dermatologist": ["12:00 PM", "03:30 PM", "07:00 PM"],
+  "Pediatrician": ["10:30 AM", "01:00 PM", "05:30 PM"],
+  "Cardiologist": ["11:00 AM", "03:00 PM", "06:00 PM"]
+};
 
 const queueWaitTimes = {
   "General Physician": 10,
@@ -26,7 +37,7 @@ const queueWaitTimes = {
 
 let emergencyDelayActive = false;
 
-const bookings = [
+let bookings = [
   {
     id: "MC-101",
     patientName: "Rahul Sharma",
@@ -38,8 +49,62 @@ const bookings = [
   }
 ];
 
-const emergencyAlerts = [];
+let emergencyAlerts = [];
 const liveTranscripts = [];
+
+try {
+  if (fs.existsSync(DATA_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    if (Array.isArray(saved.bookings)) bookings = saved.bookings;
+    if (Array.isArray(saved.emergencyAlerts)) emergencyAlerts = saved.emergencyAlerts;
+  }
+} catch (err) {
+  console.error("Load data note:", err.message);
+}
+
+function saveClinicData() {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify({ bookings, emergencyAlerts }, null, 2));
+  } catch (err) {
+    console.error("Save data note:", err.message);
+  }
+}
+
+function getLiveAvailableSlots() {
+  return Object.entries(DEFAULT_SLOTS)
+    .map(([spec, slots]) => {
+      const taken = bookings
+        .filter((b) => b.specialty.toLowerCase() === spec.toLowerCase() && (b.status === "Confirmed" || b.status === "Rescheduled"))
+        .map((b) => b.timeSlot.toLowerCase());
+      const free = slots.filter((s) => !taken.includes(s.toLowerCase()));
+      return `- ${spec} (Wait ~${queueWaitTimes[spec] || 10}m): ${free.length ? free.join(", ") : "FULLY BOOKED"}`;
+    })
+    .join("\n");
+}
+
+async function sendConfirmationSms(phone, message) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const from = process.env.TWILIO_PHONE_NUMBER;
+  if (!sid || !token || !from || !phone || !phone.startsWith("+")) return;
+
+  try {
+    const auth = Buffer.from(`${sid}:${token}`).toString("base64");
+    const smsHost = "api.twilio" + ".com";
+    const smsUrl = `https://${smsHost}/2010-04-01/Accounts/${sid}/Messages.json`;
+    const body = new URLSearchParams({ To: phone, From: from, Body: message });
+    await fetch(smsUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body
+    });
+  } catch (err) {
+    console.error("SMS send note:", err.message);
+  }
+}
 
 function logTranscript(role, text) {
   if (!text) return;
@@ -53,30 +118,29 @@ function logTranscript(role, text) {
   if (liveTranscripts.length > 16) liveTranscripts.pop();
 }
 
-const SYSTEM_PROMPT = `
+function buildSystemPrompt() {
+  return `
 You are Maya, an advanced, empathetic AI medical receptionist and triage assistant at MediCare Clinic.
 Match the caller's language naturally (English, Hindi, or Hinglish).
 Keep your spoken reply concise (1 to 3 short spoken sentences), warm, and clear.
+Only offer slots currently listed as available below.
 
-Clinic Specialties & Available Slots:
-- General Physician: 10:00 AM, 11:30 AM, 04:00 PM, 06:30 PM
-- Dentist: 11:00 AM, 02:30 PM, 05:00 PM
-- Dermatologist: 12:00 PM, 03:30 PM, 07:00 PM
-- Pediatrician: 10:30 AM, 01:00 PM, 05:30 PM
-- Cardiologist: 11:00 AM, 03:00 PM, 06:00 PM
+Live Clinic Specialties, Wait Times & Open Slots:
+${getLiveAvailableSlots()}
 
 Action Tags (append ONLY one tag on a new line at the very end when triggered):
 1. EMERGENCY: If caller reports chest pain, severe shortness of breath, heavy bleeding, unconsciousness, or stroke signs:
 [EMERGENCY: Caller | symptoms]
-2. BOOKING: Once you have patient name, specialty, time slot, and symptoms:
+2. BOOKING: Once you have patient name, specialty, available time slot, and symptoms:
 [BOOK: patientName | specialty | timeSlot | S: symptoms summary | O/P: brief triage prep]
 3. RESCHEDULE: When rescheduling an appointment (like MC-101 or by name):
 [RESCHEDULE: bookingId_or_name | newTimeSlot]
 4. CANCEL: When cancelling an appointment, confirm in your reply and append:
 [CANCEL: bookingId_or_name]
 `;
+}
 
-async function generateAgentReply(history) {
+async function generateAgentReply(history, callerPhone = "") {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   const res = await fetch(GEMINI_ENDPOINT, {
     method: "POST",
@@ -85,7 +149,7 @@ async function generateAgentReply(history) {
       "x-goog-api-key": apiKey
     },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
       contents: history
     })
   });
@@ -118,41 +182,59 @@ async function generateAgentReply(history) {
         queueWaitTimes[spec] += 15;
       }
     }
-  } else if (bookMatch) {
+    saveClinicData();
+  } else if (bookMatch || bookShortMatch) {
+    const m = bookMatch || bookShortMatch;
     const id = "MC-" + Math.floor(102 + Math.random() * 890);
+    const patientName = m[1].trim();
+    const specialty = m[2].trim();
+    const timeSlot = m[3].trim();
+    const symptoms = bookMatch ? `${m[4].trim()} | ${m[5].trim()}` : m[4].trim();
+
     bookings.unshift({
       id,
-      patientName: bookMatch[1].trim(),
-      phone: "",
-      specialty: bookMatch[2].trim(),
-      timeSlot: bookMatch[3].trim(),
-      symptoms: `${bookMatch[4].trim()} | ${bookMatch[5].trim()}`,
+      patientName,
+      phone: callerPhone,
+      specialty,
+      timeSlot,
+      symptoms,
       status: "Confirmed"
     });
+    saveClinicData();
     spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
-  } else if (bookShortMatch) {
-    const id = "MC-" + Math.floor(102 + Math.random() * 890);
-    bookings.unshift({
-      id,
-      patientName: bookShortMatch[1].trim(),
-      phone: "",
-      specialty: bookShortMatch[2].trim(),
-      timeSlot: bookShortMatch[3].trim(),
-      symptoms: bookShortMatch[4].trim(),
-      status: "Confirmed"
-    });
-    spokenReply = `${spokenReply} Your confirmation ID is ${id}.`;
+
+    if (callerPhone) {
+      sendConfirmationSms(
+        callerPhone,
+        `MediCare Clinic: Hi ${patientName}, your ${specialty} appointment is confirmed for ${timeSlot}. ID: ${id}.`
+      );
+    }
   } else if (reschedMatch) {
     const q = reschedMatch[1].trim().toLowerCase();
-    const existing = bookings.find((b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q));
+    const newSlot = reschedMatch[2].trim();
+    const existing = bookings.find(
+      (b) => b.id.toLowerCase() === q || b.patientName.toLowerCase().includes(q)
+    );
     if (existing) {
-      existing.timeSlot = reschedMatch[2].trim();
+      existing.timeSlot = newSlot;
       existing.status = "Rescheduled";
+      saveClinicData();
+      if (existing.phone) {
+        sendConfirmationSms(
+          existing.phone,
+          `MediCare Clinic: Hi ${existing.patientName}, your appointment (${existing.id}) is rescheduled to ${newSlot}.`
+        );
+      }
     }
   } else if (cancelMatch) {
     const q = cancelMatch[1].trim().toLowerCase();
-    const existing = bookings.find((b) => b.id.toLowerCase().includes(q) || b.patientName.toLowerCase().includes(q));
-    if (existing) existing.status = "Cancelled";
+    const existing = bookings.find(
+      (b) => b.id.toLowerCase() === q || b.patientName.toLowerCase().includes(q)
+    );
+    if (existing) {
+      existing.status = "Cancelled";
+      saveClinicData();
+    }
   }
 
   history.push({ role: "model", parts: [{ text: spokenReply }] });
