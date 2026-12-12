@@ -681,6 +681,19 @@ app.get("/", (req, res) => {
         document.getElementById("delayBanner").innerHTML = s.emergencyDelayActive
           ? '<div class="delay-banner">Dynamic Queue Auto-Adjusted (+15 mins) due to active emergency triage priority.</div>'
           : "";
+        if (s.slotStatus) {
+          document.getElementById("slotsContainer").innerHTML = Object.entries(s.slotStatus).map(function (entry) {
+            var spec = entry[0];
+            var list = entry[1];
+            var pills = list.map(function (sl) {
+              var bg = sl.booked ? "#fee2e2" : "#dcfce7";
+              var col = sl.booked ? "#991b1b" : "#166534";
+              var label = sl.booked ? sl.time + " (Booked)" : sl.time;
+              return '<span style="display:inline-block;background:' + bg + ';color:' + col + ';padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;margin:3px 4px 0 0;">' + label + '</span>';
+            }).join("");
+            return '<div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px;"><div style="font-weight:700;font-size:14px;color:#0f172a;margin-bottom:4px;">' + spec + '</div>' + pills + '</div>';
+          }).join("");
+        }
 
         document.getElementById("queueGrid").innerHTML = Object.keys(s.queueWaitTimes).map(function (spec) {
           var mins = s.queueWaitTimes[spec];
