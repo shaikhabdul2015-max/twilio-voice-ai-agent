@@ -699,7 +699,7 @@ app.get("/", (req, res) => {
         if(s.emergencyAlerts.length) {
           emgDiv.innerHTML = '<div class="alert-box"><strong>CRITICAL TRIAGE EMERGENCY ALERT</strong>' +
             s.emergencyAlerts.map(function (a) {
-              ifreturn '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>';
+              return '<div style="margin-top:6px;font-size:14px;">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>';
             }).join("") + '</div>';
         } else { emgDiv.innerHTML = ""; }
 
