@@ -477,7 +477,7 @@ app.get("/", (req, res) => {
   <div class="card">
     <span class="badge">● Autonomous Voice AI &amp; Triage Engine Active</span>
     <h1>MediCare AI – Smart Clinic Command Center</h1>
-     <pstyle="margin:0;color:#475569;font-size:14px;">Powered by Twilio ConversationRelay &amp; Google Gemini 2.5 Flash Lite – Bilingual Voice, Emergency Triage &amp; AI SOAP Notes..</p>
+     <pstyle="margin:0;color:#475569;font-size:14px;">Powered by Twilio ConversationRelay &amp; Google Gemini 2.5 Flash Lite – Bilingual Voice, Emergency Triage &amp; AI SOAP Notes.</p>
     <div class="stats<p">
       <div class="stat"><div class="stat-val" id="statBookings">1</div><div>Appointments</div></div>
       <div class="stat"><div class="stat-val" id="statAlerts" style="color:#16a34a;">0</div><div>Emergency Alerts</div></div>
