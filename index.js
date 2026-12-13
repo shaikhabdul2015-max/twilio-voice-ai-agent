@@ -496,7 +496,7 @@ app.get("/", (req, res) => {
       <h2>🎙️ Live Browser Voice Simulator</h2>
       <p style="font-size:13px;color:#475569;margin-top:0;">Speak directly into your mic or type below to test Maya live.</p>
       <button id="micBtn" class="btn btn-mic" onclick="toggleMic()">🎙️ Start Live Voice Chat with Maya</button>
-                <button id="micBtn" class="btn btn-green" onclick="toggleMic()">Start Live Voice Chat with Maya</button>
+                
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
             <button type="button" style="background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;" onclick="sendToMaya('Namaste Maya, mujhe Dentist ka appointment 11:00 AM ko chahiye. Mera naam Aarav hai aur daant mein dard hai.')">🇮🇳 Test Hindi Booking</button>
             <button type="button" style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;" onclick="sendToMaya('Help! My father is having severe chest pain and sweating heavily!')">🚨 Test Emergency</button>
