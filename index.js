@@ -522,9 +522,36 @@ app.get("/", (req, res) => {
         <select id="bookingSelect" style="max-width:140px;"><option value="MC-101">MC-101 (Rahul)</option></select>
         <input id="outboundPhone" type="tel" placeholder="+919876543210">
       </div>
-      <<div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • <span style="color:#d97706;font-weight:600;">Demo Note: Outbound calls work on Twilio-verified numbers only.</span></div>
-          <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • Demo Note: Outbound calls work on Twilio-verified numbers only.</div>
+                <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • Demo Note: Outbound calls work on Twilio-verified numbers only.</div>
           <button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>⏱️ Live Doctor Queue &amp; Dynamic Wait-Time Engine</h2>
+        <div id="delayBanner"></div>
+        <div id="queueGrid" class="queue-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span>🩺 Scheduled Appointments &amp; AI SOAP Notes</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <select id="specialtyFilter" onchange="renderFilteredBookings()" style="padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid #cbd5e1;">
+              <option value="ALL">All Specialties</option>
+              <option value="General Physician">General Physician</option>
+              <option value="Dentist">Dentist</option>
+              <option value="Dermatologist">Dermatologist</option>
+              <option value="Pediatrician">Pediatrician</option>
+              <option value="Cardiologist">Cardiologist</option>
+            </select>
+            <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="exportCSV()">📥 Export CSV</button>
+          </div>
+        </h2>
+        <div id="smsPreviewBox" style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:10px;">
+          📱 <strong>Latest Patient SMS Dispatch:</strong> Ready — Auto-SMS &amp; WhatsApp receipts trigger automatically on every booking/reschedule.
+        </div>
+        <div style="overflow-x:auto;">
 
       <table>
         <thead><tr><th>ID</th><th>Patient</th><th>Specialty</th><th>Time</th><th>AI SOAP Note &amp; Pre-Visit Prep</th><th>Status</th></tr></thead>
