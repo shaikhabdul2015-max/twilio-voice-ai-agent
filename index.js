@@ -749,6 +749,8 @@ app.get("/", (req, res) => {
           return '<option value="' + b.id + '">' + b.id + ' (' + b.patientName + ')</option>';
         }).join("");
         if (curVal) sel.value = curVal;
+        latestBookings = s.bookings || [];
+        renderFilteredBookings();
 
                 renderFilteredBookings();
         if (s.bookings && s.bookings.length) {
