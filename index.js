@@ -750,11 +750,13 @@ app.get("/", (req, res) => {
         }).join("");
         if (curVal) sel.value = curVal;
 
-        document.getElementById("bookingsBody").innerHTML = s.bookings.map(function (b) {
-          var cls = b.status === "Cancelled" ? "status-cancel" : (b.status === "Rescheduled" ? "status-resched" : "status-ok");
-          return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty +
-            '</td><td>' + b.timeSlot + '</td><td><em>' + b.symptoms + '</em></td><td><span class="pill ' + cls + '">' + b.status + '</span></td></tr>';
-        }).join("");
+                renderFilteredBookings();
+        if (s.bookings && s.bookings.length) {
+          var lb = s.bookings[0];
+          document.getElementById("smsPreviewBox").innerHTML =
+            '📱 <strong>Latest Auto-SMS Sent to ' + lb.patientName + ':</strong> "MediCare AI: Token <strong>' + lb.id + '</strong> (' + lb.status + ') for <strong>' + lb.specialty + '</strong> at <strong>' + lb.timeSlot + '</strong>. Priority: ' + (lb.urgency || 'Routine') + '."';
+        }
+
 
         if (s.liveTranscripts.length) {
           document.getElementById("transcriptFeed").innerHTML = s.liveTranscripts.map(function (t) {
