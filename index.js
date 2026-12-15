@@ -522,8 +522,9 @@ app.get("/", (req, res) => {
         <select id="bookingSelect" style="max-width:140px;"><option value="MC-101">MC-101 (Rahul)</option></select>
         <input id="outboundPhone" type="tel" placeholder="+919876543210">
       </div>
-      <button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
-      <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API.</div>
+      <<div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • <span style="color:#d97706;font-weight:600;">Demo Note: Outbound calls work on Twilio-verified numbers only.</span></div>
+button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
+      
     </div>
   </div>
 
