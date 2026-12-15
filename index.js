@@ -764,6 +764,19 @@ app.get("/", (req, res) => {
             return '<div class="msg ' + (isCaller ? 'caller' : 'ai') + '"><span class="meta">' + t.role + ' • ' + t.time + '</span>' + t.text + '</div>';
           }).join("");
         }
+            function renderFilteredBookings() {
+      var filterEl = document.getElementById("specialtyFilter");
+      var chosen = filterEl ? filterEl.value : "ALL";
+      var list = chosen === "ALL" ? latestBookings : latestBookings.filter(function (b) { return b.specialty === chosen; });
+      document.getElementById("bookingsBody").innerHTML = list.map(function (b) {
+        var cls = b.status === "Cancelled" ? "status-cancelled" : "status-confirmed";
+        var urg = b.urgency || "Routine";
+        var urgCol = urg === "Moderate" ? "#d97706" : "#059669";
+        return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty +
+          '</td><td>' + b.timeSlot + '</td><td><span style="background:' + urgCol + '22;color:' + urgCol + ';padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">' + urg + '</span><div style="margin-top:4px;"><em>' + (b.symptoms || "Routine Checkup") + '</em></div></td><td class="' + cls + '">' + b.status + '<div style="margin-top:5px;"><button type="button" onclick="openSlip(\'' + b.id + '\')" style="background:#0f172a;color:#fff;border:none;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;">OPD Slip</button></div></td></tr>';
+      }).join("");
+    }
+
       } catch (e) {}
     }
         async function resolveEmergency() {
