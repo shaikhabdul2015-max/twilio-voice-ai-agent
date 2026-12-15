@@ -523,23 +523,9 @@ app.get("/", (req, res) => {
         <input id="outboundPhone" type="tel" placeholder="+919876543210">
       </div>
       <<div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • <span style="color:#d97706;font-weight:600;">Demo Note: Outbound calls work on Twilio-verified numbers only.</span></div>
-button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
-      
-    </div>
-  </div>
+          <div id="outboundStatus" class="status-note">Uses Twilio Programmable Voice API • Demo Note: Outbound calls work on Twilio-verified numbers only.</div>
+          <button class="btn" style="width:100%;margin-top:10px;" onclick="triggerOutboundCall()">📞 Place AI Reminder Call Now</button>
 
-  <div class="card">
-    <h2>⏱️ Live Doctor Queue &amp; Dynamic Wait-Time Engine</h2>
-    <div id="delayBanner"></div>
-    <div id="queueGrid" class="queue-grid"></div>
-  </div>
-
-  <div class="card">
-    <h2 style="justify-content:space-between;">
-      <span>🩺 Scheduled Appointments &amp; AI SOAP Notes</span>
-      <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="exportCSV()">📥 Export CSV</button>
-    </h2>
-    <div style="overflow-x:auto;">
       <table>
         <thead><tr><th>ID</th><th>Patient</th><th>Specialty</th><th>Time</th><th>AI SOAP Note &amp; Pre-Visit Prep</th><th>Status</th></tr></thead>
         <tbody id="bookingsBody"></tbody>
