@@ -752,7 +752,7 @@ app.get("/", (req, res) => {
         latestBookings = s.bookings || [];
         renderFilteredBookings();
 
-                renderFilteredBookings();
+                
         if (s.bookings && s.bookings.length) {
           var lb = s.bookings[0];
           document.getElementById("smsPreviewBox").innerHTML =
