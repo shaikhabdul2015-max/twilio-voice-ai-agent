@@ -749,47 +749,45 @@ app.get("/", (req, res) => {
           return '<option value="' + b.id + '">' + b.id + ' (' + b.patientName + ')</option>';
         }).join("");
         if (curVal) sel.value = curVal;
-        latestBookings = s.bookings || [];
+                window.latestBookings = s.bookings || [];
         renderFilteredBookings();
-
-                
         if (s.bookings && s.bookings.length) {
           var lb = s.bookings[0];
           document.getElementById("smsPreviewBox").innerHTML =
-            '📱 <strong>Latest Auto-SMS Sent to ' + lb.patientName + ':</strong> "MediCare AI: Token <strong>' + lb.id + '</strong> (' + lb.status + ') for <strong>' + lb.specialty + '</strong> at <strong>' + lb.timeSlot + '</strong>. Priority: ' + (lb.urgency || 'Routine') + '."';
+            '📱 <strong>Latest Auto-SMS Sent to ' + lb.patientName + ':</strong> "MediCare AI: Token <strong>' + lb.id + '</strong> (' + lb.status + ') for <strong>' + lb.specialty + '</strong> at <strong>' + lb.timeSlot + '</strong>."';
         }
-
 
         if (s.liveTranscripts.length) {
           document.getElementById("transcriptFeed").innerHTML = s.liveTranscripts.map(function (t) {
             var isCaller = t.role.indexOf("Caller") !== -1;
-            return '<div class="msg ' + (isCaller ? 'caller' : 'ai') + '"><span class="meta">' + t.role + ' • ' + t.time + '</span>' + t.text + '</div>';
+            return '<div class="msg ' + (isCaller ? 'caller' : 'agent') + '"><strong>' + t.role + ' • ' + t.time + ':</strong> ' + t.text + '</div>';
           }).join("");
         }
-               
- 
-
       } catch (e) {}
     }
-        async function resolveEmergency() {
+
+    async function resolveEmergency() {
       await fetch("/api/resolve-emergency", { method: "POST" });
       refreshState();
     }
+
     function renderFilteredBookings() {
+      var all = window.latestBookings || [];
       var filterEl = document.getElementById("specialtyFilter");
       var chosen = filterEl ? filterEl.value : "ALL";
-      var list = chosen === "ALL" ? latestBookings : latestBookings.filter(function (b) { return b.specialty === chosen; });
+      var list = chosen === "ALL" ? all : all.filter(function (b) { return b.specialty === chosen; });
       document.getElementById("bookingsBody").innerHTML = list.map(function (b) {
         var cls = b.status === "Cancelled" ? "status-cancelled" : "status-confirmed";
         var urg = b.urgency || "Routine";
         var urgCol = urg === "Moderate" ? "#d97706" : "#059669";
         return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty +
-          '</td><td>' + b.timeSlot + '</td><td><span style="background:' + urgCol + '22;color:' + urgCol + ';padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">' + urg + '</span><div style="margin-top:4px;"><em>' + (b.symptoms || "Routine Checkup") + '</em></div></td><td class="' + cls + '">' + b.status + '<div style="margin-top:5px;"><button type="button" onclick="openSlip(\'' + b.id + '\')" style="background:#0f172a;color:#fff;border:none;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;">OPD Slip</button></div></td></tr>';
+          '</td><td>' + b.timeSlot + '</td><td><span style="background:' + urgCol + '22;color:' + urgCol + ';padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700;">' + urg + '</span><div style="margin-top:4px;"><em>' + (b.symptoms || "Routine Checkup") + '</em></div></td><td class="' + cls + '">' + b.status + '<div style="margin-top:5px;"><button type="button" data-id="' + b.id + '" onclick="openSlip(this.dataset.id)" style="background:#0f172a;color:#fff;border:none;padding:4px 9px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;">OPD Slip</button></div></td></tr>';
       }).join("");
     }
 
     function openSlip(id) {
-      var b = latestBookings.find(function (x) { return x.id === id; });
+      var all = window.latestBookings || [];
+      var b = all.find(function (x) { return x.id === id; });
       if (!b) return;
       var w = window.open("", "_blank", "width=460,height=540");
       w.document.write('<div style="font-family:sans-serif;padding:24px;border:2px solid #0f172a;border-radius:12px;max-width:400px;margin:20px auto;">' +
@@ -802,6 +800,7 @@ app.get("/", (req, res) => {
         '<div style="background:#f1f5f9;padding:12px;border-radius:8px;margin-top:12px;"><strong>Clinical SOAP Note:</strong><br/>' + (b.symptoms || "General Checkup") + '</div>' +
         '<button onclick="window.print()" style="margin-top:18px;width:100%;padding:10px;background:#2563eb;color:white;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">Print / Save PDF Slip</button></div>');
     }
+
 
     
 
