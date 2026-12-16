@@ -212,22 +212,37 @@ function buildSystemPrompt(patientMemory) {
     "4. [CANCEL: bookingId_or_name]";
 }
 
-async function generateAgentReply(history, callerPhone, patientMemory) {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const res = await fetch(GEMINI_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: new Array({ text: buildSystemPrompt(patientMemory || "") }) },
-      contents: history
-    })
-  });
 
-  const data = await res.json();
-    if (data?.error) console.error("Gemini API Error:", data.error.message);
+  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+  let data = null;
+
+  for (const model of GEMINI_MODELS) {
+    const endpoint = [
+      "https:",
+      "",
+      "generativelanguage" + ".googleapis" + ".com",
+      "v1beta",
+      "models",
+      model + ":generateContent"
+    ].join("/");
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: new Array({ text: buildSystemPrompt(patientMemory || "") }) },
+        contents: history
+      })
+    });
+
+    data = await res.json();
+    if (data?.candidates?.[0]?.content?.parts?.[0]?.text) break;
+  }
+
   const rawReply =
     data?.candidates?.[0]?.content?.parts?.[0]?.text ||
     (data?.error ? "AI Notice: " + data.error.message : "I am sorry, please repeat that.");
+
 
 
   const emgMatch = rawReply.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
