@@ -153,9 +153,12 @@
       }).join("");
     }
 
-    function openSlip(id) {
+        function openSlip(id) {
       const b = (window.latestBookings || []).find(x => x.id === id);
       if (!b) return;
+      const parts = (b.symptoms || "").split("| Rx:");
+      const soapText = parts[0].trim();
+      const rxText = parts[1] ? parts[1].trim() : "<span style='color:#94a3b8'>(Doctor will prescribe during visit)</span>";
       const qr = "https://api.qrserver" + ".com/v1/create-qr-code/?size=110x110&data=" + encodeURIComponent("MEDICARE:" + b.id + "|" + b.patientName);
       const w = window.open("", "_blank", "width=480,height=640");
       w.document.write(`<div style="font-family:sans-serif;padding:24px;border:2px solid #0f172a;border-radius:12px;max-width:420px;margin:16px auto">
@@ -167,9 +170,12 @@
           <strong>Token:</strong> ${b.id} | <strong>Status:</strong> ${b.status}<br>
           <strong>Patient:</strong> ${b.patientName}<br>
           <strong>Dept:</strong> ${b.specialty} (${b.timeSlot})<br>
-          <strong>SOAP:</strong> ${b.symptoms}
+          <strong>AI Triage &amp; SOAP:</strong> ${soapText}
         </div>
-        <div style="border-top:1px dashed #94a3b8;padding-top:12px;min-height:150px"><strong>Rx (Doctor Prescription):</strong></div>
+        <div style="border-top:1px dashed #94a3b8;padding-top:12px;min-height:140px;font-size:14px;line-height:1.6">
+          <strong>Rx (Doctor Prescription):</strong><br>
+          <div style="margin-top:8px;color:#0f172a;font-weight:600">${rxText}</div>
+        </div>
         <button onclick="window.print()" style="margin-top:12px;width:100%;padding:10px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">🖨️ Print / Save PDF</button>
       </div>`);
     }
