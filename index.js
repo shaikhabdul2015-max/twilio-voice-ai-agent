@@ -348,3 +348,42 @@ const DASHBOARD_HTML = [
   "async function resolveEmergency(){await fetch('/api/resolve-emergency',{method:'POST'});refreshState()}",
   "async function checkInPatient(id){await fetch('/api/checkin/'+id,{method:'POST'});refreshState()}",
 
+  "function renderFilteredBookings(){const all=window.latestBookings||[],c=document.getElementById('specialtyFilter')?.value||'ALL',list=c==='ALL'?all:all.filter(b=>b.specialty===c);document.getElementById('bookingsBody').innerHTML=list.map(b=>{const cls=b.status==='Cancelled'?'status-cancelled':'status-confirmed',urg=b.urgency||'Routine',col=urg==='Moderate'?'#d97706':'#059669';return '<tr><td><strong>'+b.id+'</strong></td><td>'+b.patientName+'</td><td>'+b.specialty+'</td><td>'+b.timeSlot+'</td><td><span style=\"background:'+col+'22;color:'+col+';padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700\">'+urg+'</span><div style=\"margin-top:4px\"><em>'+(b.symptoms||'Routine Checkup')+'</em></div></td><td class=\"'+cls+'\">'+b.status+'<div style=\"margin-top:5px;display:flex;gap:4px\"><button type=\"button\" onclick=\"openSlip(\\''+b.id+'\\')\" style=\"background:#0f172a;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer\">QR Slip</button>'+(b.status!=='Checked-In'?'<button type=\"button\" onclick=\"checkInPatient(\\''+b.id+'\\')\" style=\"background:#0284c7;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer\">Check-In</button>':'')+'</div></td></tr>'}).join('')}",
+  "function openSlip(id){const b=(window.latestBookings||[]).find(x=>x.id===id);if(!b)return;const qr='https://qrserver.com('MEDICARE-TOKEN:'+b.id+'|PATIENT:'+b.patientName),w=window.open('','_blank','width=480,height=640');w.document.write('<div style=\"font-family:sans-serif;padding:24px;border:2px solid #0f172a;border-radius:12px;max-width:420px;margin:16px auto\"><div style=\"display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #cbd5e1;padding-bottom:12px\"><div><h2 style=\"margin:0\">MediCare AI Clinic</h2><p style=\"color:#64748b;margin:4px 0 0;font-size:13px\">Digital OPD & Rx Sheet</p></div><img src=\"'+qr+'\" style=\"width:76px;height:76px\"></div><div style=\"margin:14px 0;font-size:14px;line-height:1.6\"><strong>Token:</strong> '+b.id+' | <strong>Status:</strong> '+b.status+'<br><strong>Patient:</strong> '+b.patientName+'<br><strong>Dept:</strong> '+b.specialty+' ('+b.timeSlot+')<br><strong>SOAP:</strong> '+b.symptoms+'</div><div style=\"border-top:1px dashed #94a3b8;padding-top:12px;min-height:150px\"><strong>Rx (Doctor Prescription):</strong></div><button onclick=\"window.print()\" style=\"margin-top:12px;width:100%;padding:10px;background:#0f172a;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer\">🖨️ Print / Save PDF</button></div>')}",
+  "async function refreshState(){try{const r=await fetch('/api/state'),s=await r.json();const e=document.getElementById('emergencyContainer');e.innerHTML=(s.emergencyAlerts&&s.emergencyAlerts.length)?'<div class=\"alert-box\"><div style=\"display:flex;justify-content:space-between\"><strong>🚨 EMERGENCY ALERT</strong><button class=\"btn\" style=\"background:#dc2626\" onclick=\"resolveEmergency()\">Resolve</button></div>'+s.emergencyAlerts.map(a=>'<div style=\"margin-top:6px\">['+a.time+'] <strong>'+a.patientName+'</strong> — '+a.symptoms+'</div>').join('')+'</div>':'';document.getElementById('delayBanner').innerHTML=s.emergencyDelayActive?'<div class=\"delay-banner\">Dynamic Queue Auto-Adjusted (+15 mins) due to emergency priority.</div>':'';if(s.slotStatus){document.getElementById('slotsContainer').innerHTML=Object.entries(s.slotStatus).map(([sp,l])=>'<div style=\"background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px\"><div style=\"font-weight:700;font-size:14px;margin-bottom:4px\">'+sp+'</div>'+l.map(sl=>'<span style=\"display:inline-block;background:'+(sl.booked?'#fee2e2':'#dcfce7')+';color:'+(sl.booked?'#991b1b':'#166534')+';padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;margin:3px 4px 0 0\">'+(sl.booked?sl.time+' (Booked)':sl.time)+'</span>').join('')+'</div>').join('')}document.getElementById('queueGrid').innerHTML=Object.keys(s.queueWaitTimes).map(sp=>'<div class=\"q-item\"><div style=\"font-size:12px;color:#475569;font-weight:700\">'+sp+'</div><div class=\"q-time '+(s.emergencyDelayActive?'q-delay':'')+'\">'+s.queueWaitTimes[sp]+' mins</div></div>').join('');window.latestBookings=s.bookings||[];renderFilteredBookings();if(s.bookings&&s.bookings.length){const lb=s.bookings[0];document.getElementById('smsPreviewBox').innerHTML='📱 <strong>Latest Auto-SMS to '+lb.patientName+':</strong> Token <strong>'+lb.id+'</strong> ('+lb.specialty+' at '+lb.timeSlot+')'}if(s.liveTranscripts){document.getElementById('transcriptFeed').innerHTML=s.liveTranscripts.map(t=>'<div class=\"msg '+(t.role.includes('Caller')?'caller':'agent')+'\"><strong>'+t.role+' • '+t.time+':</strong> '+t.text+'</div>').join('')}}catch(err){}}",
+  "refreshState();setInterval(refreshState,3000);",
+  "</script></body></html>"
+].join("");
+
+app.get("/", (req, res) => {
+  res.type("text/html").send(DASHBOARD_HTML);
+});
+
+const server = createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
+
+wss.on("connection", (ws, req) => {
+  const urlParams = new URL(req.url, "http://" + req.headers.host).searchParams;
+  const callerPhone = urlParams.get("from") || "";
+  const history = [];
+  let patientMemory = "";
+
+  getPatientMemory(callerPhone).then((mem) => { patientMemory = mem; });
+
+  ws.on("message", async (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === "prompt" && msg.voicePrompt) {
+        logTranscript("Phone Caller", msg.voicePrompt);
+        history.push({ role: "user", parts: [{ text: msg.voicePrompt }] });
+        const reply = await generateAgentReply(history, callerPhone, patientMemory);
+        ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
+      }
+    } catch (err) {
+      console.error("WS Error:", err.message);
+    }
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
