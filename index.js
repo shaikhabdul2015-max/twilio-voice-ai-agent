@@ -254,9 +254,17 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
   logTranscript("Maya (AI)", cleanReply);
   return cleanReply;
 }
-app.get("/api/state", (req, res) => {
-  res.json({ bookings, emergencyAlerts, emergencyDelayActive, queueWaitTimes, slotStatus: getSlotStatusMap(), liveTranscripts });
-});
+app.get("/api/state", async (req, res) => {
+  await syncFromSupabase();
+  res.json({
+    bookings,
+    emergencyAlerts,
+    emergencyDelayActive,
+    queueWaitTimes,
+    slotStatus: getSlotStatusMap(),
+    liveTranscripts
+  });
+
 
 app.post("/api/chat", async (req, res) => {
   try {
