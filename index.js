@@ -288,13 +288,18 @@ app.post("/api/resolve-emergency", (req, res) => {
 });
 
 app.post("/api/checkin/:id", async (req, res) => {
-  const target = bookings.find((b) => b.id === req.params.id);
+  const id = req.params.id;
+  const target = bookings.find((b) => b.id === id);
   if (target) {
     target.status = "Checked-In";
     await saveToSupabase(target);
   }
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_KEY) {
+    await supabase.from("appointments").update({ status: "Checked-In" }).eq("id", id);
+  }
   res.json({ ok: true });
 });
+
 
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
