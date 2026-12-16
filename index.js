@@ -362,6 +362,21 @@ app.post("/api/checkin/:id", async (req, res) => {
   }
   res.json({ ok: true });
 });
+app.get("/doctor", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "doctor.html"));
+});
+
+app.post("/api/complete/:id", async (req, res) => {
+  const id = req.params.id;
+  const rx = req.body?.rx || "";
+  const target = bookings.find((b) => b.id === id);
+  if (target) {
+    target.status = "Completed";
+    if (rx) target.symptoms += " | Rx: " + rx;
+    await saveToSupabase(target);
+  }
+  res.json({ ok: true });
+});
 
 app.all(["/twiml", "//twiml"], (req, res) => {
   const host = req.headers.host;
