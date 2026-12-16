@@ -13,8 +13,15 @@ const supabase = createClient(
   process.env.SUPABASE_KEY || ""
 );
 
-const GEMINI_ENDPOINT =
-  "https://googleapis.com";
+const GEMINI_ENDPOINT = [
+  "https:",
+  "",
+  "generativelanguage" + ".googleapis" + ".com",
+  "v1beta",
+  "models",
+  "gemini-2.5-flash:generateContent"
+].join("/");
+
 
 const DEFAULT_SLOTS = {
   "General Physician": ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
