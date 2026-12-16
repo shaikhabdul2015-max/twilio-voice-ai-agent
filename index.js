@@ -342,6 +342,9 @@ app.all(["/trial", "//trial"], async (req, res) => {
     res.type("text/xml").send('<' + 'Response><Say>Sorry, please try again.</Say></' + 'Response>');
   }
 });
+app.get("/", (req, res) => {
+  res.sendFile(path.join(process.cwd(), "public", "index.html"));
+});
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
