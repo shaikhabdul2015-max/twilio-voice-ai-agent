@@ -238,9 +238,28 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
     if (data?.candidates?.[0]?.content?.parts?.[0]?.text) break;
   }
 
-  const rawReply =
-    data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-    (data?.error ? "AI Notice: " + data.error.message : "I am sorry, please repeat that.");
+   let rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+  if (!rawReply) {
+    const lastText = history[history.length - 1]?.parts?.[0]?.text || "";
+    const low = lastText.toLowerCase();
+    if (/chest pain|breath|bleeding|stroke|heart|unconscious/i.test(low)) {
+      rawReply = "This sounds like a medical emergency! I am alerting our emergency triage team immediately. Please stay calm.\n[EMERGENCY: Caller | " + (lastText || "Urgent symptoms") + "]";
+    } else if (/book|slot|appointment|dentist|physician|cardio|derma|pediatric/i.test(low)) {
+      const spec = /dentist|tooth|daant/i.test(low) ? "Dentist"
+        : /cardio|heart/i.test(low) ? "Cardiologist"
+        : /derma|skin/i.test(low) ? "Dermatologist"
+        : /pediatric|child|baccha/i.test(low) ? "Pediatrician"
+        : "General Physician";
+      const slots = DEFAULT_SLOTS[spec] || ["11:00 AM"];
+      const nameMatch = low.match(/(?:name is|naam|for)\s+([a-z]+)/i);
+      const pName = nameMatch ? nameMatch[1].charAt(0).toUpperCase() + nameMatch[1].slice(1) : "Guest Patient";
+      rawReply = `I have booked your ${spec} appointment for ${pName} at ${slots[0]}. Your digital OPD token is ready!\n[BOOK: ${pName} | ${spec} | ${slots[0]} | S: ${lastText} | O/P: Standard consultation]`;
+    } else {
+      rawReply = "Namaste! I am Maya from MediCare Clinic. Please share your name, symptoms, and preferred doctor (General Physician, Dentist, Dermatologist, Pediatrician, or Cardiologist) to book your slot.";
+    }
+  }
+ 
 
 
 
