@@ -280,4 +280,88 @@ app.post("/api/chat", async (req, res) => {
 
 app.post("/api/resolve-emergency", (req, res) => {
   emergencyAlerts = [];
+  if (emergencyDelayActive) {
+    emergencyDelayActive = false;
+    for (const k of Object.keys(queueWaitTimes)) queueWaitTimes[k] = Math.max(5, queueWaitTimes[k] - 15);
+  }
+  res.json({ ok: true });
+});
+
+app.post("/api/checkin/:id", async (req, res) => {
+  const id = req.params.id;
+  const target = bookings.find((b) => b.id === id);
+  if (target) {
+    target.status = "Checked-In";
+    await saveToSupabase(target);
+  }
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_KEY) {
+    await supabase.from("appointments").update({ status: "Checked-In" }).eq("id", id);
+  }
+  res.json({ ok: true });
+});
+
+app.all(["/twiml", "//twiml"], (req, res) => {
+  const host = req.headers.host;
+  const from = req.body?.From || "";
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<' + 'Response><Connect>' +
+    '<' + 'ConversationRelay url="wss://' + host + '/ws?from=' + encodeURIComponent(from) + '" voice="en-IN-NeerjaNeural" language="en-IN" welcomeGreeting="Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?" />' +
+    '</Connect></' + 'Response>';
+  res.type("text/xml").send(xml);
+});
+
+const trialSessions = new Map();
+app.all(["/trial", "//trial"], async (req, res) => {
+  const callSid = req.body?.CallSid || "default";
+  const callerPhone = req.body?.From || "";
+  const userSpeech = req.body?.SpeechResult;
+
+  if (!userSpeech) {
+    trialSessions.set(callSid, new Array());
+    const memory = await getPatientMemory(callerPhone);
+    const greeting = memory
+      ? "Welcome back to MediCare Clinic! I am Maya. How can I help you today?"
+      : "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
+    logTranscript("Maya (AI)", greeting);
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><' + 'Response><Gather input="speech" language="en-IN" speechTimeout="auto" action="/trial"><Say>' + escapeXml(greeting) + '</Say></Gather></' + 'Response>';
+    return res.type("text/xml").send(xml);
+  }
+
+  try {
+    logTranscript("Phone Caller", userSpeech);
+    const history = trialSessions.get(callSid) || new Array();
+    const memory = await getPatientMemory(callerPhone);
+    history.push({ role: "user", parts: new Array({ text: userSpeech }) });
+    const reply = await generateAgentReply(history, callerPhone, memory);
+    trialSessions.set(callSid, history);
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><' + 'Response><Gather input="speech" language="en-IN" speechTimeout="auto" action="/trial"><Say>' + escapeXml(reply) + '</Say></Gather></' + 'Response>';
+    res.type("text/xml").send(xml);
+  } catch (err) {
+    res.type("text/xml").send('<' + 'Response><Say>Sorry, please try again.</Say></' + 'Response>');
+  }
+});
+
+const server = createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
+wss.on("connection", (ws, req) => {
+  const urlParams = new URL(req.url, "http://" + req.headers.host).searchParams;
+  const callerPhone = urlParams.get("from") || "";
+  const history = new Array();
+  let patientMemory = "";
+  getPatientMemory(callerPhone).then((mem) => { patientMemory = mem; });
+  ws.on("message", async (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === "prompt" && msg.voicePrompt) {
+        logTranscript("Phone Caller", msg.voicePrompt);
+        history.push({ role: "user", parts: new Array({ text: msg.voicePrompt }) });
+        const reply = await generateAgentReply(history, callerPhone, patientMemory);
+        ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
+      }
+    } catch (err) {}
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
 
