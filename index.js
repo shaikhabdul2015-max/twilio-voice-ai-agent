@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import path from "node:path";
+
 import express from "express";
 import { WebSocketServer } from "ws";
 import { createClient } from "@supabase/supabase-js";
