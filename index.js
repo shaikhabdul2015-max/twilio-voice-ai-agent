@@ -173,6 +173,26 @@ async function sendConfirmationSms(phone, message) {
     });
   } catch (e) {}
 }
+async function sendWhatsAppSlip(phone, booking) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const waFrom = process.env.TWILIO_WHATSAPP_NUMBER || "whatsapp:+14155238886";
+  if (!sid || !token || !phone || !phone.startsWith("+")) return;
+
+  const qrLink = "https://api.qrserver" + ".com/v1/create-qr-code/?size=250x250&data=" + encodeURIComponent("MEDICARE:" + booking.id);
+  const msg = "🏥 *MediCare AI – Digital OPD Slip*\n\n*Token:* " + booking.id + "\n*Patient:* " + booking.patientName + "\n*Doctor:* " + booking.specialty + "\n*Time:* " + booking.timeSlot + "\n*Notes:* " + booking.symptoms + "\n\nShow this QR at reception to Check-In.";
+
+  try {
+    const auth = Buffer.from(sid + ":" + token).toString("base64");
+    const url = "https://api.twilio" + ".com/2010-04-01/Accounts/" + sid + "/Messages.json";
+    const body = new URLSearchParams({ To: "whatsapp:" + phone, From: waFrom, Body: msg, MediaUrl: qrLink });
+    await fetch(url, {
+      method: "POST",
+      headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded" },
+      body
+    });
+  } catch (e) {}
+}
 
 function logTranscript(role, text) {
   if (!text) return;
