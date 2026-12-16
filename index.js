@@ -224,7 +224,11 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
   });
 
   const data = await res.json();
-  const rawReply = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || "I am sorry, please repeat that.";
+    if (data?.error) console.error("Gemini API Error:", data.error.message);
+  const rawReply =
+    data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+    (data?.error ? "AI Notice: " + data.error.message : "I am sorry, please repeat that.");
+
 
   const emgMatch = rawReply.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
   const bookMatch = rawReply.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
