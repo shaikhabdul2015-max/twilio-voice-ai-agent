@@ -454,4 +454,55 @@ app.get("/", (req, res) => {
         e.innerHTML = (s.emergencyAlerts && s.emergencyAlerts.length) ? '<div class="alert-box"><div style="display:flex;justify-content:space-between"><strong>🚨 EMERGENCY ALERT</strong><button class="btn" style="background:#dc2626" onclick="resolveEmergency()">Resolve</button></div>' + s.emergencyAlerts.map(a => '<div style="margin-top:6px">[' + a.time + '] <strong>' + a.patientName + '</strong> — ' + a.symptoms + '</div>').join("") + '</div>' : '';
         document.getElementById("delayBanner").innerHTML = s.emergencyDelayActive ? '<div class="delay-banner">Dynamic Queue Auto-Adjusted (+15 mins) due to emergency priority.</div>' : '';
         if (s.slotStatus) {
+          document.getElementById("slotsContainer").innerHTML = Object.entries(s.slotStatus).map(([sp, l]) =>
+            '<div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px"><div style="font-weight:700;font-size:14px;margin-bottom:4px">' + sp + '</div>' +
+            l.map(sl => '<span style="display:inline-block;background:' + (sl.booked ? '#fee2e2' : '#dcfce7') + ';color:' + (sl.booked ? '#991b1b' : '#166534') + ';padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;margin:3px 4px 0 0">' + (sl.booked ? sl.time + ' (Booked)' : sl.time) + '</span>').join("") + '</div>'
+          ).join("");
+        }
+        document.getElementById("queueGrid").innerHTML = Object.keys(s.queueWaitTimes).map(sp =>
+          '<div class="q-item"><div style="font-size:12px;color:#475569;font-weight:700">' + sp + '</div><div class="q-time ' + (s.emergencyDelayActive ? 'q-delay' : '') + '">' + s.queueWaitTimes[sp] + ' mins</div></div>'
+        ).join("");
+        window.latestBookings = s.bookings || new Array();
+        renderFilteredBookings();
+        if (s.bookings && s.bookings.length) {
+          const lb = s.bookings[0];
+          document.getElementById("smsPreviewBox").innerHTML = '📱 <strong>Latest Auto-SMS to ' + lb.patientName + ':</strong> Token <strong>' + lb.id + '</strong> (' + lb.specialty + ' at ' + lb.timeSlot + ')';
+        }
+        if (s.liveTranscripts) {
+          document.getElementById("transcriptFeed").innerHTML = s.liveTranscripts.map(t =>
+            '<div class="msg ' + (t.role.includes('Caller') ? 'caller' : 'agent') + '"><strong>' + t.role + ' • ' + t.time + ':</strong> ' + t.text + '</div>'
+          ).join("");
+        }
+      } catch (err) {}
+    }
+    refreshState();
+    setInterval(refreshState, 3000);
+  </script>
+</body>
+</html>`);
+});
+
+const server = createServer(app);
+const wss = new WebSocketServer({ server, path: "/ws" });
+wss.on("connection", (ws, req) => {
+  const urlParams = new URL(req.url, "http://" + req.headers.host).searchParams;
+  const callerPhone = urlParams.get("from") || "";
+  const history = new Array();
+  let patientMemory = "";
+  getPatientMemory(callerPhone).then((mem) => { patientMemory = mem; });
+  ws.on("message", async (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString());
+      if (msg.type === "prompt" && msg.voicePrompt) {
+        logTranscript("Phone Caller", msg.voicePrompt);
+        history.push({ role: "user", parts: new Array({ text: msg.voicePrompt }) });
+        const reply = await generateAgentReply(history, callerPhone, patientMemory);
+        ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
+      }
+    } catch (err) {}
+  });
+});
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
 
