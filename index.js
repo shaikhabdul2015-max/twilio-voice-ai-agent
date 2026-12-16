@@ -212,6 +212,7 @@ function buildSystemPrompt(patientMemory) {
     "4. [CANCEL: bookingId_or_name]";
 }
 
+async function generateAgentReply(history, callerPhone, patientMemory) {
 
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
   let data = null;
