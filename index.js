@@ -434,12 +434,11 @@ app.get("/", (req, res) => {
       const list = c === "ALL" ? all : all.filter(b => b.specialty === c);
       document.getElementById("bookingsBody").innerHTML = list.map(b => {
         const cls = b.status === "Cancelled" ? "status-cancelled" : "status-confirmed", urg = b.urgency || "Routine", col = urg === "Moderate" ? "#d97706" : "#059669";
-        return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty + '</td><td>' + b.timeSlot +
+                return '<tr><td><strong>' + b.id + '</strong></td><td>' + b.patientName + '</td><td>' + b.specialty + '</td><td>' + b.timeSlot +
           '</td><td><span style="background:' + col + '22;color:' + col + ';padding:2px 7px;border-radius:999px;font-size:11px;font-weight:700">' + urg + '</span><div style="margin-top:4px"><em>' + (b.symptoms || "Routine Checkup") + '</em></div></td><td class="' + cls + '">' + b.status +
-          '<div style="margin-top:5px;display:flex;gap:4px"><button type="button" onclick="openSlip(\\'' + b.id + '\\')" style="background:#0f172a;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer">QR Slip</button>' +
-          (b.status !== "Checked-In" ? '<button type="button" onclick="checkInPatient(\\'' + b.id + '\\')" style="background:#0284c7;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer">Check-In</button>' : '') + '</div></td></tr>';
-      }).join("");
-    }
+          '<div style="margin-top:5px;display:flex;gap:4px"><button type="button" onclick="openSlip(\'' + b.id + '\')" style="background:#0f172a;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer">QR Slip</button>' +
+          (b.status !== "Checked-In" ? '<button type="button" onclick="checkInPatient(\'' + b.id + '\')" style="background:#0284c7;color:#fff;border:none;padding:4px 8px;border-radius:5px;font-size:11px;cursor:pointer">Check-In</button>' : '') + '</div></td></tr>';
+
     function openSlip(id) {
       const b = (window.latestBookings || []).find(x => x.id === id);
       if (!b) return;
