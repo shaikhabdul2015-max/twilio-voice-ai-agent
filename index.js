@@ -191,6 +191,164 @@ function buildSystemPrompt(patientMemory) {
     "3. [RESCHEDULE: bookingId_or_name | newTimeSlot]\n" +
     "4. [CANCEL: bookingId_or_name]";
 }
+const queueWaitTimes = {
+  "General Physician": 10,
+  "Dentist": 5,
+  "Dermatologist": 10,
+  "Pediatrician": 15,
+  "Cardiologist": 15
+};
+
+let emergencyDelayActive = false;
+let bookings = [
+  {
+    id: "MC-101",
+    patientName: "Rahul Sharma",
+    phone: "",
+    specialty: "General Physician",
+    timeSlot: "09:30 AM",
+    symptoms: "S: Mild fever & cough | O/P: Vitals check & hydration advised",
+    urgency: "Routine",
+    status: "Confirmed"
+  }
+];
+let emergencyAlerts = [];
+const liveTranscripts = [];
+
+async function syncFromSupabase() {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) return;
+  try {
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (!error && data && data.length > 0) {
+      bookings = data.map((r) => ({
+        id: r.id,
+        patientName: r.patient_name,
+        phone: r.patient_phone || "",
+        specialty: r.specialty,
+        timeSlot: r.slot_time,
+        symptoms: r.soap_notes || "Routine Checkup",
+        urgency: r.urgency || "Routine",
+        status: r.status || "Confirmed"
+      }));
+    }
+  } catch (e) {
+    console.error("Sync note:", e.message);
+  }
+}
+syncFromSupabase();
+
+async function saveToSupabase(b) {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_KEY) return;
+  try {
+    const phoneKey = b.phone && b.phone.trim() ? b.phone.trim() : "WEB-" + b.id;
+    await supabase.from("patients").upsert({
+      phone: phoneKey,
+      name: b.patientName,
+      medical_history: b.symptoms
+    });
+    await supabase.from("appointments").upsert({
+      id: b.id,
+      patient_phone: phoneKey,
+      patient_name: b.patientName,
+      specialty: b.specialty,
+      slot_time: b.timeSlot,
+      soap_notes: b.symptoms,
+      urgency: b.urgency || "Routine",
+      status: b.status
+    });
+  } catch (e) {
+    console.error("Save note:", e.message);
+  }
+}
+
+async function getPatientMemory(callerPhone) {
+  if (!callerPhone || !process.env.SUPABASE_URL) return "";
+  try {
+    const { data: patient } = await supabase
+      .from("patients")
+      .select("*, appointments(*)")
+      .eq("phone", callerPhone)
+      .single();
+
+    if (patient) {
+      const last = patient.appointments && patient.appointments[0];
+      return "\nRETURNING PATIENT: Name is " + patient.name + ". Last visit: " + (last ? last.specialty + " (" + last.soap_notes + ")" : patient.medical_history || "None") + ". Greet them warmly by name.";
+    }
+  } catch (e) {}
+  return "";
+}
+
+function escapeXml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getLiveAvailableSlots() {
+  return Object.entries(DEFAULT_SLOTS)
+    .map(([spec, slots]) => {
+      const taken = bookings
+        .filter((b) => b.specialty.toLowerCase() === spec.toLowerCase() && (b.status === "Confirmed" || b.status === "Rescheduled"))
+        .map((b) => b.timeSlot.toLowerCase());
+      const free = slots.filter((s) => !taken.includes(s.toLowerCase()));
+      return "- " + spec + " (Wait ~" + (queueWaitTimes[spec] || 10) + "m): " + (free.length ? free.join(", ") : "FULLY BOOKED");
+    })
+    .join("\n");
+}
+
+function getSlotStatusMap() {
+  const map = {};
+  for (const [spec, slots] of Object.entries(DEFAULT_SLOTS)) {
+    const taken = bookings
+      .filter((b) => b.specialty.toLowerCase() === spec.toLowerCase() && (b.status === "Confirmed" || b.status === "Rescheduled"))
+      .map((b) => b.timeSlot.toLowerCase());
+    map[spec] = slots.map((time) => ({ time, booked: taken.includes(time.toLowerCase()) }));
+  }
+  return map;
+}
+
+async function sendConfirmationSms(phone, message) {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  const from = process.env.TWILIO_PHONE_NUMBER;
+  if (!sid || !token || !from || !phone || !phone.startsWith("+")) return;
+
+  try {
+    const auth = Buffer.from(sid + ":" + token).toString("base64");
+    const smsUrl = "https://api.twilio" + ".com/2010-04-01/Accounts/" + sid + "/Messages.json";
+    const body = new URLSearchParams({ To: phone, From: from, Body: message });
+    await fetch(smsUrl, {
+      method: "POST",
+      headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded" },
+      body
+    });
+  } catch (e) {}
+}
+
+function logTranscript(role, text) {
+  if (!text) return;
+  const time = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Kolkata" });
+  liveTranscripts.unshift({ role, text, time });
+  if (liveTranscripts.length > 16) liveTranscripts.pop();
+}
+
+function buildSystemPrompt(patientMemory) {
+  return "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Match caller language (English, Hindi, Hinglish). Keep reply to 1-3 short spoken sentences. Only offer available slots.\n" +
+    (patientMemory || "") +
+    "\nLive Slots:\n" + getLiveAvailableSlots() +
+    "\nAction Tags (append ONLY one tag on a new line at end when triggered):\n" +
+    "1. [EMERGENCY: Caller | symptoms]\n" +
+    "2. [BOOK: patientName | specialty | timeSlot | S: symptoms | O/P: triage prep]\n" +
+    "3. [RESCHEDULE: bookingId_or_name | newTimeSlot]\n" +
+    "4. [CANCEL: bookingId_or_name]";
+}
 
 async function generateAgentReply(history, callerPhone, patientMemory) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
@@ -198,13 +356,13 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: buildSystemPrompt(patientMemory || "") }] },
+      systemInstruction: { parts: new Array({ text: buildSystemPrompt(patientMemory || "") }) },
       contents: history
     })
   });
 
   const data = await res.json();
-  const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "I am sorry, please repeat that.";
+  const rawReply = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || "I am sorry, please repeat that.";
 
   const emgMatch = rawReply.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
   const bookMatch = rawReply.match(/\[BOOK:\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^|\]]+)\|\s*([^\]]+)\]/i);
@@ -251,9 +409,11 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
   }
 
   const cleanReply = rawReply.replace(/\[(EMERGENCY|BOOK|RESCHEDULE|CANCEL):[^\]]+\]/gi, "").trim();
-  history.push({ role: "model", parts: [{ text: cleanReply }] });
+  history.push({ role: "model", parts: new Array({ text: cleanReply }) });
   logTranscript("Maya (AI)", cleanReply);
   return cleanReply;
+}
+
 }
 app.get("/api/state", async (req, res) => {
   await syncFromSupabase();
