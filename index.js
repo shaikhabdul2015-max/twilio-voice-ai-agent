@@ -300,11 +300,11 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
       status: "Confirmed"
     };
     bookings.unshift(newBooking);
-           Promise.all([
+               await Promise.all([
       saveToSupabase(newBooking),
-      sendConfirmationSms(callerPhone, "MediCare AI: Token " + id + " confirmed for " + newBooking.specialty + " at " + newBooking.timeSlot),
       sendWhatsAppSlip(callerPhone, newBooking)
-    ]).catch((err) => console.error("Background task error:", err.message));
+    ]);
+
  
 
   } else if (reschedMatch) {
