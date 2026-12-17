@@ -275,12 +275,10 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
   for (const model of GEMINI_MODELS) {
     if (!apiKey) break;
     try {
-           const endpoint =
-        "https://" +
-        "https://googleapis.com" +
-        model +
-        ":generateContent?key=" +
-        apiKey;
+                      const apiHost = ["generativelanguage", "googleapis", "com"].join(".");
+      const endpoint =
+        "https://" + apiHost + "/v1beta/models/" + model + ":generateContent?key=" + apiKey;
+ 
  
 
       const res = await fetch(endpoint, {
