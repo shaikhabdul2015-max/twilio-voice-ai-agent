@@ -174,23 +174,34 @@ async function sendConfirmationSms(phone, message) {
 async function sendWhatsAppSlip(phone, booking) {
   const sid = process.env.TWILIO_ACCOUNT_SID;
   const token = process.env.TWILIO_AUTH_TOKEN;
-  const waFrom = process.env.TWILIO_WHATSAPP_NUMBER || "whatsapp:+14155238886";
-  if (!sid || !token || !phone || !phone.startsWith("+")) return;
+  const waFrom = process.env.TWILIO_WHATSAPP_NUMBER || "whatsapp:+17372212163";
+  if (!sid || !token || !phone) return;
 
-  const qrLink = "https://api.qrserver" + ".com/v1/create-qr-code/?size=250x250&data=" + encodeURIComponent("MEDICARE:" + booking.id);
-  const msg = "🏥 *MediCare AI – Digital OPD Slip*\n\n*Token:* " + booking.id + "\n*Patient:* " + booking.patientName + "\n*Doctor:* " + booking.specialty + "\n*Time:* " + booking.timeSlot + "\n*Notes:* " + booking.symptoms + "\n\nShow this QR at reception to Check-In.";
+  const cleanPhone = phone.startsWith("+") ? phone : "+91" + phone.replace(/\D/g, "");
+  const qrLink = "https://api.qrserver" + ".com/v1/create-qr-code/?size=250x250&data=" + encodeURIComponent("MEDICARE:" + booking.id + "|" + booking.patientName);
+  const msg = "🏥 *MediCare AI – Digital OPD Slip*\n\n*Token:* " + booking.id +
+    "\n*Patient:* " + booking.patientName +
+    "\n*Doctor:* " + booking.specialty +
+    "\n*Time:* " + booking.timeSlot +
+    "\n*Notes:* " + booking.symptoms +
+    "\n\n📲 *Your QR Pass:* " + qrLink;
 
   try {
     const auth = Buffer.from(sid + ":" + token).toString("base64");
     const url = "https://api.twilio" + ".com/2010-04-01/Accounts/" + sid + "/Messages.json";
-    const body = new URLSearchParams({ To: "whatsapp:" + phone, From: waFrom, Body: msg, MediaUrl: qrLink });
-    await fetch(url, {
+    const body = new URLSearchParams({ To: "whatsapp:" + cleanPhone, From: waFrom, Body: msg });
+    const resp = await fetch(url, {
       method: "POST",
       headers: { Authorization: "Basic " + auth, "Content-Type": "application/x-www-form-urlencoded" },
       body
     });
-  } catch (e) {}
+    const resData = await resp.json();
+    if (resData?.error_message) console.error("WhatsApp Error:", resData.error_message);
+  } catch (e) {
+    console.error("WhatsApp Fetch Error:", e.message);
+  }
 }
+
 
 function logTranscript(role, text) {
   if (!text) return;
