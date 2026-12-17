@@ -254,17 +254,19 @@ function logTranscript(role, text) {
 
 function buildSystemPrompt(patientMemory) {
   return (
-    "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support both English and Hindi/Hinglish based on the caller.\n" +
+    "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support English and Hindi/Hinglish.\n" +
+    "To book an appointment, collect: 1) Patient Name, 2) Doctor Specialty, 3) Preferred Time Slot, and 4) Symptoms. Once you have all 4 details, confirm the booking AND append the exact [BOOK: ...] tag on a new line at the very end.\n" +
     (patientMemory || "") +
     "\nLive Slots:\n" +
     getLiveAvailableSlots() +
-    "\nAction Tags (append ONLY one tag on a new line at end when confirmed):\n" +
+    "\nAction Tags (append ONLY one tag on a new line at the very end when triggered):\n" +
     "1. [EMERGENCY: Caller | symptoms]\n" +
-    "2. [BOOK: patientName | specialty | timeSlot | S: symptoms | O/P: plan]\n" +
+    "2. [BOOK: patientName | specialty | timeSlot | S: symptoms - O/P: plan]\n" +
     "3. [RESCHEDULE: bookingId_or_name | newTimeSlot]\n" +
     "4. [CANCEL: bookingId_or_name]"
   );
 }
+
 
 async function generateAgentReply(history, callerPhone, patientMemory) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
