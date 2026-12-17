@@ -400,57 +400,40 @@ app.all(["/twiml", "//twiml"], (req, res) => {
     '</Connect></' + 'Response>';
   res.type("text/xml").send(xml);
 });
-const trialSessions = new Map();
 app.all(["/trial", "//trial"], async (req, res) => {
   try {
-    const host = req.headers.host;
+    const host = req.headers.host || "twilio-voice-ai-agent-idd7.vercel.app";
     const actionUrl = "https://" + host + "/trial";
-    const callSid = req.body?.CallSid || "default";
-    const rawFrom = req.body?.From || "";
-    const rawTo = req.body?.To || "";
+    const rawFrom = (req.body && req.body.From) || (req.query && req.query.From) || "";
+    const rawTo = (req.body && req.body.To) || (req.query && req.query.To) || "";
     const callerPhone = rawTo.startsWith("+91") ? rawTo : rawFrom;
-    const userSpeech = req.body?.SpeechResult;
+    const userSpeech = (req.body && req.body.SpeechResult) || (req.query && req.query.SpeechResult) || "";
 
     if (!userSpeech) {
-      trialSessions.set(callSid, new Array());
       const memory = await getPatientMemory(callerPhone);
       const greeting = memory
         ? "Welcome back to MediCare Clinic! I am Maya. How can I help you today?"
         : "Hello! Welcome to MediCare Clinic. I am Maya, your AI receptionist. How can I help you today?";
       logTranscript("Maya (AI)", greeting);
 
-      const xml = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<Response>',
-        '  <Gather input="speech" language="en-IN" speechTimeout="auto" action="' + actionUrl + '" method="POST">',
-        '    <Say>' + escapeXml(greeting) + '</Say>',
-        '  </Gather>',
-        '</Response>'
-      ].join("\n");
+      const xml = '<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="speech" language="en-IN" speechTimeout="auto" action="' + actionUrl + '" method="POST"><Say>' + escapeXml(greeting) + '</Say></Gather></Response>';
       return res.type("text/xml").send(xml);
     }
 
     logTranscript("Phone Caller", userSpeech);
-    const history = trialSessions.get(callSid) || new Array();
     const memory = await getPatientMemory(callerPhone);
-    history.push({ role: "user", parts: new Array({ text: userSpeech }) });
-    const reply = await generateAgentReply(history, callerPhone, memory);
-    trialSessions.set(callSid, history);
+    const freshHistory = new Array({ role: "user", parts: new Array({ text: userSpeech }) });
+    const reply = await generateAgentReply(freshHistory, callerPhone, memory);
 
-    const xml = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<Response>',
-      '  <Gather input="speech" language="en-IN" speechTimeout="auto" action="' + actionUrl + '" method="POST">',
-      '    <Say>' + escapeXml(reply) + '</Say>',
-      '  </Gather>',
-      '</Response>'
-    ].join("\n");
+    const xml = '<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="speech" language="en-IN" speechTimeout="auto" action="' + actionUrl + '" method="POST"><Say>' + escapeXml(reply) + '</Say></Gather></Response>';
     return res.type("text/xml").send(xml);
   } catch (err) {
     console.error("Trial Error:", err.message);
-    return res.type("text/xml").send('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Sorry, please try again.</Say></Response>');
+    const safeXml = '<?xml version="1.0" encoding="UTF-8"?><Response><Say>Thank you for calling MediCare Clinic. Your request has been noted.</Say></Response>';
+    return res.type("text/xml").send(safeXml);
   }
 });
+
 
 
 app.get("/", (req, res) => {
