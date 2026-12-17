@@ -290,16 +290,23 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
         })
       });
 
-      data = await res.json();
+            data = await res.json();
       if (data && data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
         break;
       }
-    } catch (e) {}
+    } catch (e) {
+      data = { error: { message: e.message } };
+    }
   }
 
   const rawReply =
     data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-    "I can help you book, reschedule, or cancel an appointment at MediCare Clinic. Which doctor would you like to see?";
+    (data?.error?.message
+      ? "API Error: " + data.error.message
+      : !apiKey
+      ? "API Error: GEMINI_API_KEY missing in Vercel"
+      : "I can help you book, reschedule, or cancel an appointment at MediCare Clinic. Which doctor would you like to see?");
+
 
   const emergMatch = rawReply.match(/\[EMERGENCY:\s*([^|\]]+)\|\s*([^\]]+)\]/i);
   const bookMatch = rawReply.match(
