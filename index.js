@@ -471,8 +471,11 @@ app.all(["/trial", "//trial"], async (req, res) => {
 
     logTranscript("Phone Caller", userSpeech);
     const memory = await getPatientMemory(callerPhone);
-    const freshHistory = [{ role: "user", parts: [{ text: userSpeech }] }];
-    const reply = await generateAgentReply(freshHistory, callerPhone, memory);
+        const sessionKey = callerPhone || "default-caller";
+    if (!callSessions[sessionKey]) callSessions[sessionKey] = [];
+    callSessions[sessionKey].push({ role: "user", parts: [{ text: userSpeech }] });
+    const reply = await generateAgentReply(callSessions[sessionKey], callerPhone, memory);
+
 
     const xml =
       '<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="speech" language="en-IN" speechTimeout="auto" action="' +
