@@ -304,7 +304,7 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
       saveToSupabase(newBooking),
       sendWhatsAppSlip(callerPhone, newBooking)
     ]);
-
+  }
  
 
   } else if (reschedMatch) {
@@ -322,7 +322,7 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
       target.status = "Cancelled";
       await saveToSupabase(target);
     }
-  }
+} 
 
   const cleanReply = rawReply.replace(/\[(EMERGENCY|BOOK|RESCHEDULE|CANCEL):[^\]]+\]/gi, "").trim();
   history.push({ role: "model", parts: new Array({ text: cleanReply }) });
