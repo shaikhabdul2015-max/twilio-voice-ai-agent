@@ -201,7 +201,6 @@ async function sendWhatsAppSlip(phone, booking) {
     console.error("WhatsApp Error:", e.message);
   }
 }
-
 }
 
 
