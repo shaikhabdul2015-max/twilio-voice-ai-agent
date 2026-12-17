@@ -17,10 +17,11 @@ const supabase =
     : null;
 
 const GEMINI_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite"
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview"
 ];
+
 
 const DEFAULT_SLOTS = {
   "General Physician": ["10:00 AM", "11:30 AM", "04:00 PM", "06:30 PM"],
