@@ -53,6 +53,7 @@ let bookings = [
 ];
 let emergencyAlerts = [];
 const liveTranscripts = [];
+const callSessions = {};
 
 async function syncFromSupabase() {
   if (!supabase) return;
