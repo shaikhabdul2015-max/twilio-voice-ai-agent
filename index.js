@@ -454,13 +454,17 @@ wss.on("connection", (ws, req) => {
       if (msg.type === "prompt" && msg.voicePrompt) {
         logTranscript("Phone Caller", msg.voicePrompt);
         history.push({ role: "user", parts: new Array({ text: msg.voicePrompt }) });
-        const reply = await generateAgentReply(history, callerPhone, patientMemory);
+               const reply = await generateAgentReply(history, callerPhone, patientMemory);
         ws.send(JSON.stringify({ type: "text", token: reply, last: true }));
       }
     } catch (err) {}
   });
 });
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 3000;
+  server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
+}
 
+export default app;
+ 
