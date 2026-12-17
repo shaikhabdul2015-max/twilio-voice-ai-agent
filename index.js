@@ -272,11 +272,13 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
   for (const model of GEMINI_MODELS) {
     if (!apiKey) break;
     try {
-      const endpoint =
+           const endpoint =
+        "https://" +
         "https://googleapis.com" +
         model +
         ":generateContent?key=" +
         apiKey;
+ 
 
       const res = await fetch(endpoint, {
         method: "POST",
