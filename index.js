@@ -324,7 +324,7 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
     for (const k of Object.keys(queueWaitTimes)) queueWaitTimes[k] += 15;
     emergencyAlerts.unshift({
       id: "EMG-" + Math.floor(100 + Math.random() * 900),
-      caller: emergMatch[1].trim(),
+      caller: (emergMatch[1] && emergMatch[1].trim() !== "undefined" ? emergMatch[1].trim() : "Walk-in Caller").trim(),
       symptoms: emergMatch[2].trim(),
       time: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
     });

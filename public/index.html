@@ -58,6 +58,24 @@
   }
 </style>
 
+
+<style id="contrast-readability-fix">
+  /* Fix white/pink inner cards so text is dark, sharp, and 100% readable */
+  #emergencyBanner, #emergencyBanner *, .emergency-banner, .emergency-banner * {
+    color: #7f1d1d !important;
+  }
+  #emergencyBanner button, .emergency-banner button {
+    color: #ffffff !important;
+  }
+  #smsBanner, #smsBanner *, .sms-banner, .sms-banner *,
+  #transcriptBox, #transcriptBox *, .transcript-item, .transcript-item *,
+  [style*="background:#fff"], [style*="background: #fff"],
+  [style*="background:#ffffff"], [style*="background: #ffffff"],
+  [style*="background:#fef2f2"], [style*="background:#f8fafc"] {
+    color: #0f172a !important;
+  }
+</style>
+
 </head>
 <body>
   <div class="card">
