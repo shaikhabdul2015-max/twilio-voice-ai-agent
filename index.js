@@ -541,7 +541,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        generationConfig: { maxOutputTokens: 350, temperature: 0.4 }, contents: [{ parts: [
+        generationConfig: { maxOutputTokens: 180, temperature: 0.4 }, contents: [{ parts: [
             { text: promptText },
             { inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }
           ]
@@ -569,7 +569,7 @@ app.post("/api/soap-note", async (req, res) => {
     const r = await fetch(u1 + u2 + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.4 }, contents: [{ parts: [{ text: prompt }] }] })
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 180, temperature: 0.4 }, contents: [{ parts: [{ text: prompt }] }] })
     });
     const d = await r.json();
     const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Info: " + JSON.stringify(d?.error || d));
@@ -634,12 +634,12 @@ app.post("/api/e-prescription", async (req, res) => {
     const { patientName, diagnosis, language } = req.body || {};
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const rxId = "RX-" + Math.floor(100000 + Math.random() * 900000);
-    const prompt = "Create a clean, structured Digital E-Prescription (" + rxId + ") for MediCare Clinic.\nPatient: " + (patientName || "Walk-in Patient") + "\nSymptoms/Diagnosis: " + (diagnosis || "Viral Fever & Fatigue") + "\nOutput Language: " + (language || "English + Hindi/Marathi") + "\nInclude: 1) Rx ID & Date, 2) Standard OTC/Supportive Care Schedule (Morning-Afternoon-Night), 3) Diet & Hydration Advice, 4) Warning signs to return immediately, and a clear note: Validated by Attending Physician.";
+    const prompt = "Create a very brief, concise bullet-point Digital E-Prescription (max 5 short lines) (" + rxId + ") for MediCare Clinic.\nPatient: " + (patientName || "Walk-in Patient") + "\nSymptoms/Diagnosis: " + (diagnosis || "Viral Fever & Fatigue") + "\nOutput Language: " + (language || "English + Hindi/Marathi") + "\nInclude: 1) Rx ID & Date, 2) Standard OTC/Supportive Care Schedule (Morning-Afternoon-Night), 3) Diet & Hydration Advice, 4) Warning signs to return immediately, and a clear note: Validated by Attending Physician.";
     const u = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey;
     const r = await fetch(u, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.3 }, contents: [{ parts: [{ text: prompt }] }] })
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 180, temperature: 0.3 }, contents: [{ parts: [{ text: prompt }] }] })
     });
     const d = await r.json();
     const prescription = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
