@@ -863,7 +863,7 @@ app.post("/api/ambient-scribe", async (req, res) => {
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const convo = conversation || "Doctor: What brings you in? Patient: High fever 102F and dry cough for 3 days.";
     const prompt = "Abridge-grade Ambient Clinical Scribe for " + (clinicName || "MediCare Clinic") + ". Convert dialogue into 4 ultra-short bullets: 1) SOAP Summary (S/O/A/P), 2) WHO ICD-10 & CPT Code, 3) Follow-up Plan. Dialogue: " + convo;
-    const r = await fetch("https://generativelanguageabout:sanitized:generateContent?key=" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 135, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 135, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
     const d = await r.json();
     const note = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
     const fhirBundle = { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), clinic: clinicName || "MediCare AI Enterprise", clinicalNote: note };
