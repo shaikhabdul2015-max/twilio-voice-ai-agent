@@ -367,7 +367,7 @@ async function generateEPrescription() {
     const d = await res.json();
     box.innerText = "💊 DIGITAL E-PRESCRIPTION (" + (d.rxId || "RX") + "):\n\n" + (d.prescription || d.error);
     const qrPayload = encodeURIComponent("MediCareRx|" + (d.rxId || "RX") + "|" + pName + "|" + diag);
-    document.getElementById("rxQrImg").src = "https://qrserver.com" + qrPayload;
+    document.getElementById("rxQrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + qrPayload;
     qrBox.style.display = "block";
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
