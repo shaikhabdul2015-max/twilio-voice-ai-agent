@@ -527,6 +527,36 @@ wss.on("connection", (ws, req) => {
   });
 });
 
+
+app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res) => {
+  try {
+    const { imageBase64, mimeType, lang } = req.body || {};
+    if (!imageBase64) return res.status(400).json({ error: "No image uploaded" });
+    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const promptText = lang === "hi"
+      ? "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple Hindi/Hinglish (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer."
+      : "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple English (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer.";
+    const r = await fetch("https://googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }
+          ]
+        }]
+      })
+    });
+    const data = await r.json();
+    const analysis = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to read the report clearly. Please try a sharper photo.";
+    logTranscript("Vision AI (Report)", "Analyzed uploaded medical report/prescription.");
+    res.json({ analysis });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));

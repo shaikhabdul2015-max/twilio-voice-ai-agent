@@ -224,5 +224,89 @@
     refreshState();
     setInterval(refreshState, 3000);
   </script>
+
+<div id="ai-vision-upgrade" style="max-width:960px;margin:20px auto;padding:18px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.35);border-radius:14px;color:#f8fafc;font-family:system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,0.35);">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,0.2);">
+    <div>
+      <span style="background:#0284c7;color:#fff;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;text-transform:uppercase;">Judge Quick-Demo</span>
+      <span style="font-size:13px;color:#cbd5e1;margin-left:8px;">1-Click Live Scenarios:</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button onclick="runDemoScenario('I have severe chest pain and difficulty breathing right now!')" style="background:#dc2626;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🚨 Test Emergency SOS</button>
+      <button onclick="runDemoScenario('Hi Maya, mujhe kal se tez bukhar hai, kal subah 11 baje General Physician ka slot book kar do. Mera naam Aarav hai.')" style="background:#059669;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🇮🇳 Test Hinglish Booking</button>
+      <button onclick="runDemoScenario('Please reschedule my appointment for Aarav to 4 PM tomorrow.')" style="background:#2563eb;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🔄 Test Reschedule</button>
+    </div>
+  </div>
+  <h3 style="margin:0 0 6px 0;font-size:16px;color:#38bdf8;">📄 Multimodal AI Prescription & Lab Report Analyzer (Gemini 2.5 Vision)</h3>
+  <p style="margin:0 0 12px 0;font-size:13px;color:#94a3b8;">Upload a prescription or lab report photo to get an instant plain-language explanation & specialist recommendation.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+    <input type="file" id="reportFileInput" accept="image/*" style="font-size:13px;color:#e2e8f0;background:#1e293b;padding:6px;border-radius:8px;border:1px solid #334155;" />
+    <select id="reportLang" style="padding:8px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #334155;font-size:13px;">
+      <option value="en">Explain in English</option>
+      <option value="hi">Explain in Hindi / Hinglish</option>
+    </select>
+    <button onclick="analyzeMedicalReport()" id="analyzeBtn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">✨ Analyze Report with Gemini</button>
+  </div>
+  <div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
+</div>
+<script>
+async function runDemoScenario(promptText) {
+  const box = document.getElementById("reportResultBox");
+  box.style.display = "block";
+  box.innerText = "⏳ Running live scenario: "" + promptText + "" ...";
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: promptText, sessionId: "judge-demo-" + Date.now() })
+    });
+    const data = await res.json();
+    box.innerText = "🤖 Maya AI Response:
+" + (data.reply || data.response || JSON.stringify(data));
+    if (typeof refreshState === "function") refreshState();
+  } catch (e) {
+    box.innerText = "Error: " + e.message;
+  }
+}
+async function analyzeMedicalReport() {
+  const fileInput = document.getElementById("reportFileInput");
+  const box = document.getElementById("reportResultBox");
+  const btn = document.getElementById("analyzeBtn");
+  if (!fileInput.files || !fileInput.files[0]) {
+    alert("Please select a prescription or lab report image first.");
+    return;
+  }
+  const file = fileInput.files[0];
+  const reader = new FileReader();
+  reader.onload = async function() {
+    const base64Data = reader.result.split(",")[1];
+    btn.disabled = true;
+    btn.innerText = "⏳ Analyzing with Gemini Vision...";
+    box.style.display = "block";
+    box.innerText = "🔍 Reading document and generating patient-friendly summary...";
+    try {
+      const res = await fetch("/api/analyze-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: base64Data,
+          mimeType: file.type,
+          lang: document.getElementById("reportLang").value
+        })
+      });
+      const data = await res.json();
+      box.innerText = data.analysis || data.error || "No response";
+      if (typeof refreshState === "function") refreshState();
+    } catch (e) {
+      box.innerText = "Error analyzing image: " + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "✨ Analyze Report with Gemini";
+    }
+  };
+  reader.readAsDataURL(file);
+}
+</script>
+
 </body>
 </html>
