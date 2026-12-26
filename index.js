@@ -871,6 +871,42 @@ app.post("/api/ambient-scribe", async (req, res) => {
     res.json({ note, fhirBundle });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+
+app.get("/privacy", (req, res) => {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare AI — Privacy Policy, HIPAA/DPDP Compliance & Medical Disclaimer</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; max-width: 820px; margin: 0 auto; padding: 24px; line-height: 1.6; }
+    h1, h2 { color: #38bdf8; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    a { color: #34d399; }
+  </style>
+</head>
+<body>
+  <h1>🛡️ MediCare AI — Privacy Policy & Clinical Compliance</h1>
+  <p><strong>Effective Date:</strong> December 2026 | <strong>Jurisdiction:</strong> Global (HIPAA Technical Safeguards) & India (DPDP Act 2023 / DISHA / ABDM Aligned)</p>
+  <div class="card">
+    <h2>1. Zero-Trust Data Protection & Encryption</h2>
+    <p>All Protected Health Information (PHI), voice transcripts, and clinical notes are protected in transit using TLS 1.3 and encrypted at rest using AES-256-GCM cryptography. Automated Web Application Firewall (WAF) rules block SQL/XSS injections, DDoS floods, and prompt-hijacking attempts.</p>
+  </div>
+  <div class="card">
+    <h2>2. Informed Patient Consent & Data Minimization</h2>
+    <p>Patient data is processed strictly for clinical triage, appointment scheduling, and physician-assisted documentation with explicit patient consent. Patients retain the right to access, export (HL7 FHIR R4), or request deletion of their records at any time.</p>
+  </div>
+  <div class="card">
+    <h2>3. Clinical Medical Disclaimer (Human-in-the-Loop)</h2>
+    <p>MediCare AI is an assistive clinical documentation and triage tool. AI-generated SOAP notes, ICD-10 suggestions, drug-interaction alerts, and E-Prescriptions must always be reviewed and approved by a licensed physician before clinical execution. In life-threatening emergencies, contact local emergency services immediately.</p>
+  </div>
+  <p><a href="/">← Back to MediCare AI Command Center</a></p>
+</body>
+</html>`);
+});
+
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
