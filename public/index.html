@@ -485,11 +485,19 @@ async function generateEPrescription() {
 async function callApiCard(url, payload, key) {
   const box = document.getElementById("reportResultBox");
   box.style.display = "block";
+  const ck = "card_" + url + "_" + JSON.stringify(payload);
+  const cached = localStorage.getItem(ck);
+  if (cached) {
+    box.innerText = cached;
+    return;
+  }
   box.innerText = "⏳ Running clinical AI analysis...";
   try {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const d = await r.json();
-    box.innerText = d[key] || d.error || JSON.stringify(d);
+    const out = d[key] || d.error || JSON.stringify(d);
+    if (d[key]) localStorage.setItem(ck, out);
+    box.innerText = out;
     if (typeof refreshState === "function") refreshState();
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
