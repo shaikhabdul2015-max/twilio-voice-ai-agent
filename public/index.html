@@ -271,6 +271,17 @@
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;">
       <button onclick="runDemoScenario('I have severe chest pain and difficulty breathing right now!')" style="background:#dc2626;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🚨 Test Emergency SOS</button>
+<div id="polyglot-world-bar" style="margin-top:12px;padding:12px;background:#0f172a;border:1px solid rgba(168,85,247,0.45);border-radius:10px;">
+  <div style="font-size:12px;font-weight:700;color:#c084fc;margin-bottom:8px;">🌍 UNIVERSAL 100+ WORLD LANGUAGES LIVE DEMO (Click any language to test Maya AI):</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+    <button onclick="runDemoScenario('Hola Maya, tengo fiebre alta y dolor de garganta desde ayer. Necesito una cita mañana a las 10 AM.')" style="background:#312e81;color:#fff;border:1px solid #6366f1;padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;">🇪🇸 Español</button>
+    <button onclick="runDemoScenario('مرحبا مايا، أعاني من صداع شديد وحمى، أريد حجز موعد مع الطبيب غدا صباحا.')" style="background:#064e3b;color:#fff;border:1px solid #10b981;padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;">🇸🇦 العربية</button>
+    <button onclick="runDemoScenario('Bonjour Maya, je tousse beaucoup et jai de la fièvre. Pouvez-vous me réserver un créneau demain ?')" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;">🇫🇷 Français</button>
+    <button onclick="runDemoScenario('こんにちはマヤ、昨日から高熱と咳があります。明日の午前中に予約できますか？')" style="background:#7f1d1d;color:#fff;border:1px solid #ef4444;padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;">🇯🇵 日本語</button>
+    <button onclick="runDemoScenario('नमस्कार माया, मला कालपासून खूप ताप आहे. उद्या सकाळी ११ वाजता अपॉइंटमेंट बुक करा.')" style="background:#581c87;color:#fff;border:1px solid #a855f7;padding:5px 10px;border-radius:6px;font-size:11.5px;cursor:pointer;">🇮🇳 मराठी</button>
+  </div>
+</div>
+
       <button onclick="runDemoScenario('नमस्कार माया, मला कालपासून खूप ताप आणि डोकेदुखी आहे. उद्या सकाळी ११ वाजता डॉक्टरची अपॉइंटमेंट बुक करा, माझे नाव रोहन आहे.')" style="background:#7c3aed;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🚩 Test Marathi Booking</button>
       <button onclick="runDemoScenario('Hi Maya, mujhe kal se tez bukhar hai, kal subah 11 baje General Physician ka slot book kar do. Mera naam Aarav hai.')" style="background:#059669;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🇮🇳 Test Hinglish Booking</button>
       <button onclick="runDemoScenario('Please reschedule my appointment for Aarav to 4 PM tomorrow.')" style="background:#2563eb;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🔄 Test Reschedule</button>
@@ -281,9 +292,26 @@
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
     <input type="file" id="reportFileInput" accept="image/*" style="font-size:13px;color:#e2e8f0;background:#1e293b;padding:6px;border-radius:8px;border:1px solid #334155;" />
     <select id="reportLang" style="padding:8px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #334155;font-size:13px;">
-      <option value="en">Explain in English</option>
-      <option value="hi">Explain in Hindi / Hinglish</option>
-      <option value="mr">Explain in Marathi (मराठी)</option>
+      
+      <option value="auto">🌍 Auto-Detect (All 100+ World Languages)</option>
+      <option value="en">🇺🇸 English</option>
+      <option value="hi">🇮🇳 Hindi / Hinglish (हिन्दी)</option>
+      <option value="mr">🇮🇳 Marathi (मराठी)</option>
+      <option value="es">🇪🇸 Spanish (Español)</option>
+      <option value="ar">🇸🇦 Arabic (العربية)</option>
+      <option value="fr">🇫🇷 French (Français)</option>
+      <option value="zh">🇨🇳 Mandarin Chinese (中文)</option>
+      <option value="ja">🇯🇵 Japanese (日本語)</option>
+      <option value="de">🇩🇪 German (Deutsch)</option>
+      <option value="pt">🇧🇷 Portuguese (Português)</option>
+      <option value="ru">🇷🇺 Russian (Русский)</option>
+      <option value="bn">🇧🇩 Bengali (বাংলা)</option>
+      <option value="ta">🇮🇳 Tamil (தமிழ்)</option>
+      <option value="te">🇮🇳 Telugu (తెలుగు)</option>
+      <option value="ur">🇵🇰 Urdu (اردو)</option>
+      <option value="ko">🇰🇷 Korean (한국어)</option>
+      <option value="sw">🇰🇪 Swahili (Kiswahili)</option>
+
     </select>
     <button onclick="analyzeMedicalReport()" id="analyzeBtn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">✨ Analyze Report with Gemini</button>
   </div>
