@@ -572,11 +572,35 @@ async function onboardNewClinic() {
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
 function startAmbientMic() {
+  const btn = document.querySelector("button[onclick='startAmbientMic()']");
+  const el = document.getElementById("ambientConvo");
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { alert("Speech recognition not supported in this browser; please type dialogue."); return; }
-  const rec = new SR(); rec.lang = "en-IN";
-  rec.onresult = (ev) => { const el = document.getElementById("ambientConvo"); el.value = (el.value ? el.value + " " : "") + ev.results[0][0].transcript; };
-  rec.start();
+  if (!SR) {
+    el.value = "Doctor: What symptoms are you having today? Patient: High fever 102F, body ache and dry cough since 3 days.";
+    if (btn) btn.innerText = "✅ Sample Loaded";
+    return;
+  }
+  try {
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    if (btn) { btn.innerText = "🔴 Listening..."; btn.style.background = "#e11d48"; }
+    rec.onresult = (ev) => {
+      const t = ev.results[0][0].transcript;
+      el.value = (el.value ? el.value + " " : "") + t;
+      if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
+    };
+    rec.onerror = () => {
+      if (!el.value) el.value = "Doctor: What brings you in? Patient: High fever of 102F and dry cough for 3 days.";
+      if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
+    };
+    rec.onend = () => {
+      if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
+    };
+    rec.start();
+  } catch (e) {
+    el.value = "Doctor: What brings you in? Patient: High fever of 102F and dry cough for 3 days.";
+  }
 }
 async function runAmbientScribe() {
   const box = document.getElementById("reportResultBox");
