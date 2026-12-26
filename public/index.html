@@ -253,7 +253,7 @@
 async function runDemoScenario(promptText) {
   const box = document.getElementById("reportResultBox");
   box.style.display = "block";
-  box.innerText = "⏳ Running live scenario: "" + promptText + "" ...";
+  box.innerText = "⏳ Running live scenario...";
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
@@ -261,8 +261,7 @@ async function runDemoScenario(promptText) {
       body: JSON.stringify({ message: promptText, history: [] })
     });
     const data = await res.json();
-    box.innerText = "🤖 Maya AI Response:
-" + (data.reply || data.response || JSON.stringify(data));
+    box.innerText = "🤖 Maya AI Response:\n" + (data.reply || data.response || data.error || JSON.stringify(data));
     if (typeof refreshState === "function") refreshState();
   } catch (e) {
     box.innerText = "Error: " + e.message;
