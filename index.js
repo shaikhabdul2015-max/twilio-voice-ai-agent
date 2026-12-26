@@ -254,7 +254,7 @@ function logTranscript(role, text) {
 }
 
 function buildSystemPrompt(patientMemory) {
-  const multiLangRule = "CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
+  const multiLangRule = "STRICT MANDATORY RULE: If the user writes in Marathi (Devanagari script like नमस्कार, मला, आहे, करा), you MUST reply 100% in Marathi script only, NEVER in Hindi. CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
   return (
     "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support English and Hindi/Hinglish.\n" +
     "To book an appointment, collect: 1) Patient Name, 2) Doctor Specialty, 3) Preferred Time Slot, and 4) Symptoms. Once you have all 4 details, confirm the booking AND append the exact [BOOK: ...] tag on a new line at the very end.\n" +
@@ -550,7 +550,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
       })
     });
     const data = await r.json();
-    const analysis = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to read the report clearly. Please try a sharper photo.";
+    const analysis = data?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Info: " + JSON.stringify(data?.error || data));
     logTranscript("Vision AI (Report)", "Analyzed uploaded medical report/prescription.");
     res.json({ analysis });
   } catch (err) {
@@ -573,7 +573,7 @@ app.post("/api/soap-note", async (req, res) => {
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
     });
     const d = await r.json();
-    const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || "Could not generate SOAP note.";
+    const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Info: " + JSON.stringify(d?.error || d));
     if (typeof logTranscript === "function") logTranscript("Clinical AI", "Generated Doctor SOAP Note for " + (patientName || "Patient"));
     res.json({ soap });
   } catch (e) {
