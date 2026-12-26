@@ -233,6 +233,7 @@
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;">
       <button onclick="runDemoScenario('I have severe chest pain and difficulty breathing right now!')" style="background:#dc2626;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🚨 Test Emergency SOS</button>
+      <button onclick="runDemoScenario('नमस्कार माया, मला कालपासून खूप ताप आणि डोकेदुखी आहे. उद्या सकाळी ११ वाजता डॉक्टरची अपॉइंटमेंट बुक करा, माझे नाव रोहन आहे.')" style="background:#7c3aed;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🚩 Test Marathi Booking</button>
       <button onclick="runDemoScenario('Hi Maya, mujhe kal se tez bukhar hai, kal subah 11 baje General Physician ka slot book kar do. Mera naam Aarav hai.')" style="background:#059669;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🇮🇳 Test Hinglish Booking</button>
       <button onclick="runDemoScenario('Please reschedule my appointment for Aarav to 4 PM tomorrow.')" style="background:#2563eb;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">🔄 Test Reschedule</button>
     </div>
@@ -244,10 +245,65 @@
     <select id="reportLang" style="padding:8px 10px;border-radius:8px;background:#1e293b;color:#fff;border:1px solid #334155;font-size:13px;">
       <option value="en">Explain in English</option>
       <option value="hi">Explain in Hindi / Hinglish</option>
+      <option value="mr">Explain in Marathi (मराठी)</option>
     </select>
     <button onclick="analyzeMedicalReport()" id="analyzeBtn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;border:none;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">✨ Analyze Report with Gemini</button>
   </div>
-  <div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
+  
+<div id="hospital-pro-suite" style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(148,163,184,0.25);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #334155;">
+    <h4 style="margin:0 0 6px 0;color:#a78bfa;font-size:14.5px;">🩺 Doctor AI Clinical SOAP Note Generator</h4>
+    <p style="margin:0 0 10px 0;font-size:12px;color:#94a3b8;">Auto-generate structured medical notes (Subjective, Objective, Assessment, Plan) from patient triage.</p>
+    <input id="soapPatient" placeholder="Patient Name (e.g., Aarav)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <input id="soapSymptoms" placeholder="Symptoms / Notes (leave blank for latest chat)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <button onclick="generateSoapNote()" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;">📋 Generate Clinical SOAP Note</button>
+  </div>
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #334155;">
+    <h4 style="margin:0 0 6px 0;color:#34d399;font-size:14.5px;">📞 Proactive AI Outbound Follow-up Call</h4>
+    <p style="margin:0 0 10px 0;font-size:12px;color:#94a3b8;">Trigger an automated Twilio AI voice call to check on patient recovery & medication.</p>
+    <input id="outPhone" placeholder="Patient Phone (+91... or +1...)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <input id="outName" placeholder="Patient Name & Reason (e.g., Rahul - Fever Check)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <button onclick="triggerOutboundCall()" style="width:100%;background:#059669;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;">📲 Trigger AI Follow-up Call</button>
+  </div>
+</div>
+<script>
+async function generateSoapNote() {
+  const box = document.getElementById("reportResultBox");
+  box.style.display = "block";
+  box.innerText = "⏳ Generating structured Clinical SOAP Note with Gemini 2.5...";
+  try {
+    const res = await fetch("/api/soap-note", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        patientName: document.getElementById("soapPatient").value,
+        symptoms: document.getElementById("soapSymptoms").value
+      })
+    });
+    const d = await res.json();
+    box.innerText = "🩺 CLINICAL SOAP NOTE:\n\n" + (d.soap || d.error);
+  } catch (e) { box.innerText = "Error: " + e.message; }
+}
+async function triggerOutboundCall() {
+  const box = document.getElementById("reportResultBox");
+  box.style.display = "block";
+  box.innerText = "⏳ Initiating Twilio AI Outbound Follow-up Call...";
+  try {
+    const res = await fetch("/api/outbound-call", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        toPhone: document.getElementById("outPhone").value,
+        patientName: document.getElementById("outName").value
+      })
+    });
+    const d = await res.json();
+    box.innerText = "📞 OUTBOUND AI CALL STATUS:\n" + (d.message || d.error || JSON.stringify(d));
+  } catch (e) { box.innerText = "Error: " + e.message; }
+}
+</script>
+
+<div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
 </div>
 <script>
 async function runDemoScenario(promptText) {

@@ -254,6 +254,7 @@ function logTranscript(role, text) {
 }
 
 function buildSystemPrompt(patientMemory) {
+  const multiLangRule = "CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
   return (
     "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support English and Hindi/Hinglish.\n" +
     "To book an appointment, collect: 1) Patient Name, 2) Doctor Specialty, 3) Preferred Time Slot, and 4) Symptoms. Once you have all 4 details, confirm the booking AND append the exact [BOOK: ...] tag on a new line at the very end.\n" +
@@ -554,6 +555,57 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
     res.json({ analysis });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+
+app.post("/api/soap-note", async (req, res) => {
+  try {
+    const { patientName, symptoms, language } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const recentLogs = typeof transcripts !== "undefined" ? transcripts.slice(-6).map(t => t.role + ": " + t.text).join("\n") : "";
+    const prompt = "You are a Chief Medical Officer AI. Generate a structured, concise Clinical SOAP Note (Subjective, Objective, Assessment, Plan + Recommended Lab Tests) for a doctor based on:\nPatient: " + (patientName || "Walk-in Patient") + "\nNotes/Symptoms: " + (symptoms || recentLogs || "General fever and fatigue") + "\nLanguage: " + (language || "English");
+    const u1 = "https://googleapis.com";
+    const u2 = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+    const r = await fetch(u1 + u2 + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || "Could not generate SOAP note.";
+    if (typeof logTranscript === "function") logTranscript("Clinical AI", "Generated Doctor SOAP Note for " + (patientName || "Patient"));
+    res.json({ soap });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post("/api/outbound-call", async (req, res) => {
+  try {
+    const { toPhone, patientName, reason } = req.body || {};
+    const sid = (process.env.TWILIO_ACCOUNT_SID || "").trim();
+    const token = (process.env.TWILIO_AUTH_TOKEN || "").trim();
+    const fromNum = (process.env.TWILIO_PHONE_NUMBER || "+17372212163").trim();
+    if (!sid || !token || !toPhone) {
+      return res.json({ status: "simulated", message: "Simulated AI Outbound Follow-up Call triggered to " + (toPhone || "Patient") + " (Add verified number or live Twilio credentials for live PSTN ring)." });
+    }
+    const callUrl = "https://twilio.com" + sid + "/Calls.json";
+    const twiml = "<Response><Say voice=\"Polly.Aditi\">Namaste " + (patientName || "") + ". This is Maya AI calling from MediCare Clinic for your post-visit health follow-up regarding " + (reason || "your recent appointment") + ". Please press 1 or stay on the line to speak with our AI care assistant.</Say></Response>";
+    const params = new URLSearchParams({ To: toPhone, From: fromNum, Twiml: twiml });
+    const r = await fetch(callUrl, {
+      method: "POST",
+      headers: {
+        "Authorization": "Basic " + Buffer.from(sid + ":" + token).toString("base64"),
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: params.toString()
+    });
+    const data = await r.json();
+    if (typeof logTranscript === "function") logTranscript("Outbound AI Call", "Initiated follow-up call to " + toPhone);
+    res.json({ status: data.sid ? "initiated" : "handled", callSid: data.sid, message: data.message || ("Live AI Outbound Call initiated! Call SID: " + data.sid) });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
   }
 });
 
