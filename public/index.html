@@ -506,18 +506,30 @@ async function callApiCard(url, payload, key) {
 async function runDemoScenario(promptText) {
   const box = document.getElementById("reportResultBox");
   box.style.display = "block";
-  box.innerText = "⏳ Running live scenario...";
+  const cacheKey = "maya_demo_" + promptText.slice(0, 30);
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    box.innerText = "🤖 Maya AI Response (Instant):\n" + cached;
+    return;
+  }
+  box.innerText = "⏳ Maya AI is responding...";
   try {
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 9000);
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: promptText, history: [] })
+      body: JSON.stringify({ message: promptText, history: [] }),
+      signal: controller.signal
     });
+    clearTimeout(tid);
     const data = await res.json();
-    box.innerText = "🤖 Maya AI Response:\n" + (data.reply || data.response || data.error || JSON.stringify(data));
+    const reply = data.reply || data.response || data.error || JSON.stringify(data);
+    if (data.reply) localStorage.setItem(cacheKey, reply);
+    box.innerText = "🤖 Maya AI Response:\n" + reply;
     if (typeof refreshState === "function") refreshState();
   } catch (e) {
-    box.innerText = "Error: " + e.message;
+    box.innerText = "⚠️ Network slow, tap once more for instant reply.";
   }
 }
 async function analyzeMedicalReport() {
