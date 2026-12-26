@@ -363,7 +363,7 @@ async function triggerOutboundCall() {
 </div>
 <div id="rxQrBox" style="display:none;margin-top:12px;padding:12px;background:#0f172a;border:1px solid #fbbf24;border-radius:10px;text-align:center;">
   <div style="font-size:12px;color:#fbbf24;font-weight:700;margin-bottom:6px;">📲 SCANNABLE PHARMACY QR PASS</div>
-  <img id="rxQrImg" alt="Pharmacy QR" style="width:130px;height:130px;background:#fff;padding:6px;border-radius:8px;" />
+  <img id="rxQrImg" alt="Pharmacy QR" style="width:180px;height:180px;background:#ffffff;padding:16px;border-radius:12px;display:inline-block;" />
 </div>
 <script>
 async function runLiveTranslator() {
@@ -404,8 +404,8 @@ async function generateEPrescription() {
     });
     const d = await res.json();
     box.innerText = "💊 DIGITAL E-PRESCRIPTION (" + (d.rxId || "RX") + "):\n\n" + (d.prescription || d.error);
-    const qrPayload = encodeURIComponent("MediCareRx|" + (d.rxId || "RX") + "|" + pName + "|" + diag);
-    document.getElementById("rxQrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + qrPayload;
+    const qrPayload = encodeURIComponent(window.location.origin + "/?rx=" + (d.rxId || "RX") + "&patient=" + encodeURIComponent(pName));
+    document.getElementById("rxQrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=2&data=" + qrPayload;
     qrBox.style.display = "block";
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
