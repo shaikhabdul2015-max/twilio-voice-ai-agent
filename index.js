@@ -541,7 +541,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        generationConfig: { maxOutputTokens: 350, temperature: 0.4, thinkingConfig: { thinkingBudget: 0 } }, contents: [{ parts: [
+        generationConfig: { maxOutputTokens: 350, temperature: 0.4 }, contents: [{ parts: [
             { text: promptText },
             { inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }
           ]
@@ -569,7 +569,7 @@ app.post("/api/soap-note", async (req, res) => {
     const r = await fetch(u1 + u2 + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.4, thinkingConfig: { thinkingBudget: 0 } }, contents: [{ parts: [{ text: prompt }] }] })
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.4 }, contents: [{ parts: [{ text: prompt }] }] })
     });
     const d = await r.json();
     const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Info: " + JSON.stringify(d?.error || d));
