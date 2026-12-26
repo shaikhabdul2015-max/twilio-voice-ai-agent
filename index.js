@@ -350,7 +350,7 @@ async function generateAgentReply(history, callerPhone, patientMemory) {
     if (target) {
       target.timeSlot = reschedMatch[2].trim();
       target.status = "Rescheduled";
-      await saveToSupabase(target);
+      await Promise.race([saveToSupabase(target), new Promise(r => setTimeout(r, 2000))]);
     }
   } else if (cancelMatch) {
     const key = cancelMatch[1].trim().toLowerCase();
