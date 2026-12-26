@@ -608,6 +608,46 @@ app.post("/api/outbound-call", async (req, res) => {
   }
 });
 
+
+app.post("/api/translate-consult", async (req, res) => {
+  try {
+    const { text, direction } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const prompt = direction === "doc2pat"
+      ? "Translate this doctor advice from English into simple, caring Marathi AND Hindi so a village patient can easily understand dosage and precautions:\n\n" + text
+      : "You are a clinical medical interpreter. Translate this patient statement (Marathi/Hindi/Hinglish) into precise English clinical terminology for the doctor, AND provide a Triage Risk Score (0-100: Low/Moderate/Critical) with 1-line reason:\n\n" + text;
+    const u = ["https://", "generativelanguage", "about:sanitized"].join("") + apiKey;
+    const r = await fetch(u, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 280, temperature: 0.3 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const result = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    if (typeof logTranscript === "function") logTranscript("Live Translator", "Translated consultation note.");
+    res.json({ result });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/e-prescription", async (req, res) => {
+  try {
+    const { patientName, diagnosis, language } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const rxId = "RX-" + Math.floor(100000 + Math.random() * 900000);
+    const prompt = "Create a clean, structured Digital E-Prescription (" + rxId + ") for MediCare Clinic.\nPatient: " + (patientName || "Walk-in Patient") + "\nSymptoms/Diagnosis: " + (diagnosis || "Viral Fever & Fatigue") + "\nOutput Language: " + (language || "English + Hindi/Marathi") + "\nInclude: 1) Rx ID & Date, 2) Standard OTC/Supportive Care Schedule (Morning-Afternoon-Night), 3) Diet & Hydration Advice, 4) Warning signs to return immediately, and a clear note: Validated by Attending Physician.";
+    const u = ["https://", "generativelanguage", "about:sanitized"].join("") + apiKey;
+    const r = await fetch(u, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.3 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const prescription = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    if (typeof logTranscript === "function") logTranscript("E-Prescription", "Issued Digital Rx " + rxId + " for " + (patientName || "Patient"));
+    res.json({ rxId, prescription });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));

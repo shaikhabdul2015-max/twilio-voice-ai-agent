@@ -303,6 +303,76 @@ async function triggerOutboundCall() {
 }
 </script>
 
+
+<div id="ultimate-clinical-suite" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(148,163,184,0.25);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #0284c7;">
+    <h4 style="margin:0 0 6px 0;color:#38bdf8;font-size:14.5px;">🌐 Live Doctor–Patient Translator + Risk Score</h4>
+    <p style="margin:0 0 8px 0;font-size:12px;color:#94a3b8;">Bridge Marathi/Hindi & English during live consultations with instant 0–100 Triage Risk Score & Voice Readout.</p>
+    <select id="transDir" style="width:100%;margin-bottom:8px;padding:7px;border-radius:6px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:12.5px;">
+      <option value="pat2doc">Patient (Marathi/Hindi) ➔ Doctor (English + Risk Score)</option>
+      <option value="doc2pat">Doctor (English) ➔ Patient (Marathi + Hindi Voice)</option>
+    </select>
+    <input id="transText" placeholder="e.g., मला दोन दिवसांपासून चक्कर येत आहे आणि ताप आहे" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <button onclick="runLiveTranslator()" style="width:100%;background:#0284c7;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;">🗣️ Translate & Speak Aloud</button>
+  </div>
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #d97706;">
+    <h4 style="margin:0 0 6px 0;color:#fbbf24;font-size:14.5px;">💊 Digital E-Prescription & QR Pharmacy Pass</h4>
+    <p style="margin:0 0 8px 0;font-size:12px;color:#94a3b8;">Generate a scannable QR Pharmacy Pass with Morning-Afternoon-Night dosage in English/Hindi/Marathi.</p>
+    <input id="rxPatient" placeholder="Patient Name (e.g., Rohan Patil)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <input id="rxDiag" placeholder="Symptoms / Diagnosis (e.g., Mild Viral Fever)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px 10px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px;" />
+    <button onclick="generateEPrescription()" style="width:100%;background:#d97706;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;">🧾 Generate E-Prescription & QR Pass</button>
+  </div>
+</div>
+<div id="rxQrBox" style="display:none;margin-top:12px;padding:12px;background:#0f172a;border:1px solid #fbbf24;border-radius:10px;text-align:center;">
+  <div style="font-size:12px;color:#fbbf24;font-weight:700;margin-bottom:6px;">📲 SCANNABLE PHARMACY QR PASS</div>
+  <img id="rxQrImg" alt="Pharmacy QR" style="width:130px;height:130px;background:#fff;padding:6px;border-radius:8px;" />
+</div>
+<script>
+async function runLiveTranslator() {
+  const box = document.getElementById("reportResultBox");
+  const txt = document.getElementById("transText").value || "मला दोन दिवसांपासून खूप ताप आणि अशक्तपणा वाटत आहे.";
+  const dir = document.getElementById("transDir").value;
+  box.style.display = "block";
+  box.innerText = "⏳ Translating & calculating clinical triage score...";
+  try {
+    const res = await fetch("/api/translate-consult", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: txt, direction: dir })
+    });
+    const d = await res.json();
+    const out = d.result || d.error;
+    box.innerText = "🌐 LIVE CLINICAL TRANSLATION & TRIAGE SCORE:\n\n" + out;
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(out.replace(/[*#]/g, "").slice(0, 260));
+      u.lang = dir === "doc2pat" ? "hi-IN" : "en-US";
+      window.speechSynthesis.speak(u);
+    }
+  } catch (e) { box.innerText = "Error: " + e.message; }
+}
+async function generateEPrescription() {
+  const box = document.getElementById("reportResultBox");
+  const qrBox = document.getElementById("rxQrBox");
+  const pName = document.getElementById("rxPatient").value || "Rohan Patil";
+  const diag = document.getElementById("rxDiag").value || "Viral Fever & Body Ache";
+  box.style.display = "block";
+  box.innerText = "⏳ Generating Digital E-Prescription & Pharmacy QR Pass...";
+  try {
+    const res = await fetch("/api/e-prescription", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patientName: pName, diagnosis: diag })
+    });
+    const d = await res.json();
+    box.innerText = "💊 DIGITAL E-PRESCRIPTION (" + (d.rxId || "RX") + "):\n\n" + (d.prescription || d.error);
+    const qrPayload = encodeURIComponent("MediCareRx|" + (d.rxId || "RX") + "|" + pName + "|" + diag);
+    document.getElementById("rxQrImg").src = "https://qrserver.com" + qrPayload;
+    qrBox.style.display = "block";
+  } catch (e) { box.innerText = "Error: " + e.message; }
+}
+</script>
+
 <div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
 </div>
 <script>
