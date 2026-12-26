@@ -254,7 +254,7 @@ function logTranscript(role, text) {
 }
 
 function buildSystemPrompt(patientMemory) {
-  const multiLangRule = "STRICT MANDATORY RULE: If the user writes in Marathi (Devanagari script like नमस्कार, मला, आहे, करा), you MUST reply 100% in Marathi script only, NEVER in Hindi. SPEED RULE: Keep replies crisp, warm, and under 2-3 short sentences for instant low-latency voice/chat delivery. CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
+  const fastRule = "FAST MODE: Answer immediately in 1-2 short sentences without lengthy reasoning. "; const multiLangRule = "STRICT MANDATORY RULE: If the user writes in Marathi (Devanagari script like नमस्कार, मला, आहे, करा), you MUST reply 100% in Marathi script only, NEVER in Hindi. SPEED RULE: Keep replies crisp, warm, and under 2-3 short sentences for instant low-latency voice/chat delivery. CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
   return (
     "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support English and Hindi/Hinglish.\n" +
     "To book an appointment, collect: 1) Patient Name, 2) Doctor Specialty, 3) Preferred Time Slot, and 4) Symptoms. Once you have all 4 details, confirm the booking AND append the exact [BOOK: ...] tag on a new line at the very end.\n" +
