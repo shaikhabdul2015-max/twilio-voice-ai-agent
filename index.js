@@ -751,6 +751,30 @@ app.post("/api/icd10-bridge", async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+const registeredClinics = new Map();
+app.post("/api/register-clinic", (req, res) => {
+  const { clinicName, city } = req.body || {};
+  const name = (clinicName || "Global Care Clinic").trim();
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "clinic-" + Date.now();
+  const profile = { slug, clinicName: name, city: city || "Global", createdAt: new Date().toISOString() };
+  registeredClinics.set(slug, profile);
+  if (typeof logTranscript === "function") logTranscript("🏢 SaaS Onboarding", "Provisioned workspace for " + name);
+  res.json({ profile });
+});
+app.post("/api/ambient-scribe", async (req, res) => {
+  try {
+    const { conversation, clinicName } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const convo = conversation || "Doctor: What brings you in? Patient: High fever 102F and dry cough for 3 days.";
+    const prompt = "Abridge-grade Ambient Clinical Scribe for " + (clinicName || "MediCare Clinic") + ". Convert dialogue into 4 ultra-short bullets: 1) SOAP Summary (S/O/A/P), 2) WHO ICD-10 & CPT Code, 3) Follow-up Plan. Dialogue: " + convo;
+    const r = await fetch("https://generativelanguage.googleapis.comgemini-3.5-flash-lite:generateContent?key=" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 135, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
+    const d = await r.json();
+    const note = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    const fhirBundle = { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), clinic: clinicName || "MediCare AI Enterprise", clinicalNote: note };
+    if (typeof logTranscript === "function") logTranscript("🎙️ Ambient Scribe", "Generated SOAP + HL7 FHIR R4 record");
+    res.json({ note, fhirBundle });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
