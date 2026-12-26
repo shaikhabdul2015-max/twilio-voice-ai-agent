@@ -1,3 +1,4 @@
+const fastChatCache = new Map();
 const fastAiCache = new Map();
 import { createServer } from "node:http";
 import path from "node:path";
@@ -385,6 +386,12 @@ app.get("/api/state", async (req, res) => {
 });
 
 app.post("/api/chat", async (req, res) => {
+  const rawMsg = (req.body?.message || "").trim();
+  if (rawMsg && fastChatCache.has(rawMsg)) {
+    const cachedReply = fastChatCache.get(rawMsg);
+    if (typeof logTranscript === "function") logTranscript("Maya (AI)", cachedReply);
+    return res.json({ reply: cachedReply });
+  }
   try {
     const { message, history = [] } = req.body;
     logTranscript("Web Caller", message);
