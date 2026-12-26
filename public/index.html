@@ -449,6 +449,29 @@ async function callApiCard(url, payload, key) {
 }
 </script>
 
+
+<div id="global-who-grid" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(56,189,248,0.4);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #3b82f6;">
+    <h4 style="margin:0 0 6px 0;color:#60a5fa;font-size:14px;">🌍 Global Epidemic & Outbreak Radar</h4>
+    <input id="glRegion" placeholder="City / Country (e.g., London, Tokyo, Mumbai)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <input id="glSym" placeholder="Cluster Symptoms (e.g., High Fever, Cough)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <button onclick="callApiCard('/api/global-outbreak',{region:glRegion.value,symptoms:glSym.value},'analysis')" style="width:100%;background:#2563eb;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">🛰️ Scan Global Outbreak Risk</button>
+  </div>
+
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #f43f5e;">
+    <h4 style="margin:0 0 6px 0;color:#fb7185;font-size:14px;">🚑 Cross-Border Emergency & Pharmacy Grid</h4>
+    <input id="gdCountry" placeholder="Country / City (e.g., USA, Germany, Japan, India)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <input id="gdEmerg" placeholder="Emergency / Med Needed (e.g., Cardiac SOS)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <button onclick="callApiCard('/api/global-dispatch',{country:gdCountry.value,emergencyType:gdEmerg.value},'dispatch')" style="width:100%;background:#e11d48;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">🚨 Route Global SOS & Ambulance</button>
+  </div>
+
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #8b5cf6;">
+    <h4 style="margin:0 0 6px 0;color:#c084fc;font-size:14px;">🌐 100+ Language to WHO ICD-10 Bridge</h4>
+    <input id="icdInput" placeholder="Any Language (Spanish, Arabic, French, Marathi...)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <button onclick="callApiCard('/api/icd10-bridge',{foreignText:icdInput.value},'icd')" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">🧬 Convert to WHO ICD-10 & SMS</button>
+  </div>
+</div>
+
 <div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
 </div>
 <script>

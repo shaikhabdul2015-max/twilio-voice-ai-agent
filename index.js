@@ -688,6 +688,63 @@ app.post("/api/drug-shield", async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+
+app.post("/api/global-outbreak", async (req, res) => {
+  try {
+    const { region, symptoms } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const loc = region || "New York, USA";
+    const sym = symptoms || "Acute respiratory fever & fatigue";
+    const prompt = "You are a WHO-grade Global Epidemic Intelligence AI. Analyze public health risk for Region: " + loc + " | Reported Cluster: " + sym + ". Reply in 4 ultra-short bullets (max 8 words each): 1) Global Threat Level (GREEN/AMBER/RED), 2) Probable Pathogen/Seasonal Pattern, 3) Hospital Surge Readiness, 4) Public Health Advisory.";
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 95, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const out = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    if (typeof logTranscript === "function") logTranscript("🌍 Global Outbreak Radar", "Scanned epidemic risk for " + loc);
+    res.json({ analysis: out });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/global-dispatch", async (req, res) => {
+  try {
+    const { country, emergencyType } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const c = country || "Japan (Tokyo)";
+    const em = emergencyType || "Cardiac Distress";
+    const prompt = "Global Cross-Border Emergency & Pharmacy Router. Location: " + c + " | Emergency: " + em + ". Reply in 4 ultra-short bullets: 1) Local Emergency Helpline (emergency services), 2) Nearest Trauma/ER Routing Protocol, 3) 24x7 Pharmacy Stock Status, 4) Ambulance Dispatch ETA.";
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 95, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const out = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    if (typeof logTranscript === "function") logTranscript("🚑 Global SOS Router", "Routed cross-border emergency for " + c);
+    res.json({ dispatch: out });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post("/api/icd10-bridge", async (req, res) => {
+  try {
+    const { foreignText } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const txt = foreignText || "Tengo dolor fuerte en el pecho y fiebre alta desde ayer";
+    const prompt = "Universal 100+ Language to WHO ICD-10 Clinical Bridge. Patient Input (any language): " + txt + ". Reply in 4 ultra-short bullets: 1) Detected Language & English Translation, 2) WHO ICD-10 Diagnostic Code, 3) Triage Urgency, 4) Offline Global SMS Summary.";
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 95, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const out = d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d);
+    if (typeof logTranscript === "function") logTranscript("🌐 WHO ICD-10 Bridge", "Converted multilingual input to ICD-10 standard.");
+    res.json({ icd: out });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 if (!process.env.VERCEL) {
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, () => console.log("MediCare AI running on port " + PORT));
