@@ -189,7 +189,7 @@ async function sendConfirmationSms(phone, message) {
 
   try {
     const auth = Buffer.from(sid + ":" + token).toString("base64");
-    const smsUrl = "https://twilio.com" + sid + "/Messages.json";
+    const smsUrl = "https://api.twilio.com" + sid + "/Messages.json";
     const body = new URLSearchParams({ To: phone, From: from, Body: message });
     await fetch(smsUrl, {
       method: "POST",
@@ -223,7 +223,7 @@ async function sendWhatsAppSlip(phone, booking) {
       "*Your QR Pass:* " + qrLink;
 
     const auth = Buffer.from(sid + ":" + token).toString("base64");
-    const url = "https://twilio.com" + sid + "/Messages.json";
+    const url = "https://api.twilio.com" + sid + "/Messages.json";
     const body = new URLSearchParams({
       To: "whatsapp:" + cleanPhone,
       From: waFrom.startsWith("whatsapp:") ? waFrom : "whatsapp:" + (waFrom || "+14155238886"),
@@ -537,7 +537,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
     const promptText = lang === "hi"
       ? "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple Hindi/Hinglish (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer."
       : "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple English (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer.";
-    const r = await fetch("https://googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -565,7 +565,7 @@ app.post("/api/soap-note", async (req, res) => {
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const recentLogs = typeof transcripts !== "undefined" ? transcripts.slice(-6).map(t => t.role + ": " + t.text).join("\n") : "";
     const prompt = "You are a Chief Medical Officer AI. Generate a structured, concise Clinical SOAP Note (Subjective, Objective, Assessment, Plan + Recommended Lab Tests) for a doctor based on:\nPatient: " + (patientName || "Walk-in Patient") + "\nNotes/Symptoms: " + (symptoms || recentLogs || "General fever and fatigue") + "\nLanguage: " + (language || "English");
-    const u1 = "https://googleapis.com";
+    const u1 = "https://generativelanguage.googleapis.com";
     const u2 = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
     const r = await fetch(u1 + u2 + apiKey, {
       method: "POST",
@@ -590,7 +590,7 @@ app.post("/api/outbound-call", async (req, res) => {
     if (!sid || !token || !toPhone) {
       return res.json({ status: "simulated", message: "Simulated AI Outbound Follow-up Call triggered to " + (toPhone || "Patient") + " (Add verified number or live Twilio credentials for live PSTN ring)." });
     }
-    const callUrl = "https://twilio.com/2010-04-01/Accounts/" + sid + "/Calls.json";
+    const callUrl = "https://api.twilio.com/2010-04-01/Accounts/" + sid + "/Calls.json";
     const twiml = "<Response><Say voice=\"Polly.Aditi\">Namaste " + (patientName || "") + ". This is Maya AI calling from MediCare Clinic for your post-visit health follow-up regarding " + (reason || "your recent appointment") + ". Please press 1 or stay on the line to speak with our AI care assistant.</Say></Response>";
     const params = new URLSearchParams({ To: toPhone, From: fromNum, Twiml: twiml });
     const r = await fetch(callUrl, {
