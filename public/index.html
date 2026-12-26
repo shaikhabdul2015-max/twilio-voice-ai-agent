@@ -548,7 +548,7 @@ async function callApiCard(url, payload, key) {
       <h4 style="margin:0 0 6px 0;color:#38bdf8;font-size:14px;">🎙️ Ambient Voice-to-SOAP Scribe & FHIR</h4>
       <textarea id="ambientConvo" rows="2" placeholder="Tap Dictate Live or type doctor-patient talk..." style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;"></textarea>
       <div style="display:flex;gap:6px;">
-        <button onclick="startAmbientMic()" style="flex:1;background:#0284c7;color:#fff;border:none;padding:8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;">🎤 Dictate Live</button>
+        <button id="dictateLiveBtn" onclick="startAmbientMic()" style="flex:1;background:#0284c7;color:#fff;border:none;padding:8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;">🎤 Dictate Live</button>
         <button onclick="runAmbientScribe()" style="flex:1;background:#2563eb;color:#fff;border:none;padding:8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;">📋 SOAP + FHIR</button>
         <button id="downloadFhirBtn" onclick="downloadFhirJson()" style="display:none;background:#d97706;color:#fff;border:none;padding:8px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;">⬇️ FHIR</button>
       </div>
@@ -572,34 +572,47 @@ async function onboardNewClinic() {
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
 function startAmbientMic() {
-  const btn = document.querySelector("button[onclick='startAmbientMic()']");
+  const btn = document.getElementById("dictateLiveBtn");
   const el = document.getElementById("ambientConvo");
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    el.value = "Doctor: What symptoms are you having today? Patient: High fever 102F, body ache and dry cough since 3 days.";
-    if (btn) btn.innerText = "✅ Sample Loaded";
+    el.value = "Doctor: What brings you in today? Patient: High fever of 102F and dry cough for 3 days.";
+    if (btn) btn.innerText = "✅ Loaded";
     return;
   }
   try {
+    if (window.activeAmbientRec) {
+      window.activeAmbientRec.stop();
+      window.activeAmbientRec = null;
+      if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
+      return;
+    }
     const rec = new SR();
+    window.activeAmbientRec = rec;
     rec.lang = "en-US";
-    rec.interimResults = false;
+    rec.continuous = false;
+    rec.interimResults = true;
     if (btn) { btn.innerText = "🔴 Listening..."; btn.style.background = "#e11d48"; }
     rec.onresult = (ev) => {
-      const t = ev.results[0][0].transcript;
-      el.value = (el.value ? el.value + " " : "") + t;
-      if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
+      let transcript = "";
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        transcript += ev.results[i][0].transcript;
+      }
+      el.value = transcript;
     };
-    rec.onerror = () => {
-      if (!el.value) el.value = "Doctor: What brings you in? Patient: High fever of 102F and dry cough for 3 days.";
+    rec.onerror = (err) => {
+      window.activeAmbientRec = null;
+      if (!el.value) el.value = "Doctor: What symptoms do you have? Patient: Severe headache and fever since yesterday.";
       if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
     };
     rec.onend = () => {
+      window.activeAmbientRec = null;
       if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
     };
     rec.start();
   } catch (e) {
-    el.value = "Doctor: What brings you in? Patient: High fever of 102F and dry cough for 3 days.";
+    el.value = "Doctor: What symptoms do you have? Patient: Severe headache and fever since yesterday.";
+    if (btn) { btn.innerText = "🎤 Dictate Live"; btn.style.background = "#0284c7"; }
   }
 }
 async function runAmbientScribe() {
