@@ -532,7 +532,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
   try {
     const { imageBase64, mimeType, lang } = req.body || {};
     if (!imageBase64) return res.status(400).json({ error: "No image uploaded" });
-    const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const promptText = lang === "hi"
       ? "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple Hindi/Hinglish (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer."
       : "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple English (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer.";

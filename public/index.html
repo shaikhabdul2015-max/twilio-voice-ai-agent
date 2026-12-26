@@ -258,7 +258,7 @@ async function runDemoScenario(promptText) {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: promptText, sessionId: "judge-demo-" + Date.now() })
+      body: JSON.stringify({ message: promptText, history: [] })
     });
     const data = await res.json();
     box.innerText = "🤖 Maya AI Response:
