@@ -662,7 +662,7 @@ app.post("/api/vocal-biomarker", async (req, res) => {
     const { speechText, toneHint } = req.body || {};
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const prompt = "Analyze patient speech & vocal stress.\nSpeech: " + (speechText || "Cannot catch breath, chest feels heavy") + "\nCue: " + (toneHint || "Rapid breathing tremor") + "\nGive 4 short bullets: 1) Vocal Distress Index (1-10/10), 2) Biomarker Cue, 3) Queue Priority (CRITICAL FAST-TRACK vs STANDARD), 4) Immediate Action.";
-    const r = await fetch("https://generativelanguage.googlehttps://apis.com" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 170, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 170, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
     const d = await r.json();
     res.json({ analysis: d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d) });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -673,7 +673,7 @@ app.post("/api/drug-shield", async (req, res) => {
     const { currentMeds, proposedMeds } = req.body || {};
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     const prompt = "Clinical Pharmacology Check.\nCurrent Meds/Allergies: " + (currentMeds || "Aspirin 75mg, Penicillin allergy") + "\nNew Meds: " + (proposedMeds || "Ibuprofen 400mg") + "\nGive 4 short bullets: 1) Status (SAFE vs ⚠️ CONTRAINDICATION ALERT), 2) Risk Found, 3) Safer Alternative, 4) Warning.";
-    const r = await fetch("https://generativelanguage.googlehttps://apis.com" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 170, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ generationConfig: { maxOutputTokens: 170, temperature: 0.2 }, contents: [{ parts: [{ text: prompt }] }] }) });
     const d = await r.json();
     res.json({ report: d?.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(d?.error || d) });
   } catch (e) { res.status(500).json({ error: e.message }); }
