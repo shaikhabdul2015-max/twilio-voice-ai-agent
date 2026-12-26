@@ -590,7 +590,7 @@ app.post("/api/outbound-call", async (req, res) => {
     if (!sid || !token || !toPhone) {
       return res.json({ status: "simulated", message: "Simulated AI Outbound Follow-up Call triggered to " + (toPhone || "Patient") + " (Add verified number or live Twilio credentials for live PSTN ring)." });
     }
-    const callUrl = "https://twilio.com" + sid + "/Calls.json";
+    const callUrl = "https://twilio.com/2010-04-01/Accounts/" + sid + "/Calls.json";
     const twiml = "<Response><Say voice=\"Polly.Aditi\">Namaste " + (patientName || "") + ". This is Maya AI calling from MediCare Clinic for your post-visit health follow-up regarding " + (reason || "your recent appointment") + ". Please press 1 or stay on the line to speak with our AI care assistant.</Say></Response>";
     const params = new URLSearchParams({ To: toPhone, From: fromNum, Twiml: twiml });
     const r = await fetch(callUrl, {
