@@ -373,6 +373,44 @@ async function generateEPrescription() {
 }
 </script>
 
+
+<div id="world-first-suite" style="margin-top:16px;padding-top:16px;border-top:1px solid rgba(244,63,94,0.35);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;">
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #e11d48;">
+    <h4 style="margin:0 0 6px 0;color:#fb7185;font-size:14px;">🆘 Family Emergency Guardian & Warm-Handoff</h4>
+    <input id="fgPatient" placeholder="Patient & Location (Ramesh - Neknoor)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <input id="fgPhone" placeholder="Family / Doctor Phone (+91...)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <button onclick="callApiCard('/api/family-guardian',{patientName:fgPatient.value,familyPhone:fgPhone.value},'message')" style="width:100%;background:#e11d48;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">🚨 Dispatch Family SOS & Warm-Handoff</button>
+  </div>
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #06b6d4;">
+    <h4 style="margin:0 0 6px 0;color:#22d3ee;font-size:14px;">🎙️ Voice Biomarker & Pain Distress Index</h4>
+    <input id="vbSpeech" placeholder="Speech (Sans phool rahi hai, bahut dard hai)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <select id="vbTone" style="width:100%;margin-bottom:8px;padding:7px;border-radius:6px;background:#0f172a;color:#fff;border:1px solid #475569;font-size:12px;">
+      <option value="Gasping, rapid breathing & high tremor">Vocal Cue: Gasping / Breathless Tremor</option>
+      <option value="Calm, steady voice">Vocal Cue: Calm & Steady Voice</option>
+    </select>
+    <button onclick="callApiCard('/api/vocal-biomarker',{speechText:vbSpeech.value,toneHint:vbTone.value},'analysis')" style="width:100%;background:#0891b2;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">📊 Analyze Vocal Distress & Priority</button>
+  </div>
+  <div style="background:#1e293b;padding:14px;border-radius:10px;border:1px solid #10b981;">
+    <h4 style="margin:0 0 6px 0;color:#34d399;font-size:14px;">🛡️ Autonomous Drug-Interaction & Allergy Shield</h4>
+    <input id="dsCurrent" placeholder="Current Meds & Allergy (Aspirin, Penicillin)" style="width:100%;box-sizing:border-box;margin-bottom:6px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <input id="dsNew" placeholder="New Prescription (Ibuprofen 400mg)" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;" />
+    <button onclick="callApiCard('/api/drug-shield',{currentMeds:dsCurrent.value,proposedMeds:dsNew.value},'report')" style="width:100%;background:#059669;color:#fff;border:none;padding:8px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;">🧪 Verify Drug & Allergy Safety</button>
+  </div>
+</div>
+<script>
+async function callApiCard(url, payload, key) {
+  const box = document.getElementById("reportResultBox");
+  box.style.display = "block";
+  box.innerText = "⏳ Running clinical AI analysis...";
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const d = await r.json();
+    box.innerText = d[key] || d.error || JSON.stringify(d);
+    if (typeof refreshState === "function") refreshState();
+  } catch (e) { box.innerText = "Error: " + e.message; }
+}
+</script>
+
 <div id="reportResultBox" style="display:none;margin-top:14px;padding:14px;background:#0f172a;border-left:4px solid #38bdf8;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:#e2e8f0;"></div>
 </div>
 <script>
