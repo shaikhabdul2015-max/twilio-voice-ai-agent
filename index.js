@@ -254,7 +254,7 @@ function logTranscript(role, text) {
 }
 
 function buildSystemPrompt(patientMemory) {
-  const multiLangRule = "STRICT MANDATORY RULE: If the user writes in Marathi (Devanagari script like नमस्कार, मला, आहे, करा), you MUST reply 100% in Marathi script only, NEVER in Hindi. CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
+  const multiLangRule = "STRICT MANDATORY RULE: If the user writes in Marathi (Devanagari script like नमस्कार, मला, आहे, करा), you MUST reply 100% in Marathi script only, NEVER in Hindi. SPEED RULE: Keep replies crisp, warm, and under 2-3 short sentences for instant low-latency voice/chat delivery. CRITICAL LANGUAGE RULE: You are fully fluent in English, Hindi/Hinglish, and Marathi (मराठी). Always reply in the exact same language the patient uses (if they speak Marathi, reply naturally in Marathi). ";
   return (
     "You are Maya, an empathetic AI medical receptionist at MediCare Clinic. Speak concisely (1-2 short sentences), naturally, and support English and Hindi/Hinglish.\n" +
     "To book an appointment, collect: 1) Patient Name, 2) Doctor Specialty, 3) Preferred Time Slot, and 4) Symptoms. Once you have all 4 details, confirm the booking AND append the exact [BOOK: ...] tag on a new line at the very end.\n" +
@@ -541,8 +541,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{
-          parts: [
+        generationConfig: { maxOutputTokens: 350, temperature: 0.4, thinkingConfig: { thinkingBudget: 0 } }, contents: [{ parts: [
             { text: promptText },
             { inline_data: { mime_type: mimeType || "image/jpeg", data: imageBase64 } }
           ]
@@ -570,7 +569,7 @@ app.post("/api/soap-note", async (req, res) => {
     const r = await fetch(u1 + u2 + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 350, temperature: 0.4, thinkingConfig: { thinkingBudget: 0 } }, contents: [{ parts: [{ text: prompt }] }] })
     });
     const d = await r.json();
     const soap = d?.candidates?.[0]?.content?.parts?.[0]?.text || ("API Info: " + JSON.stringify(d?.error || d));
