@@ -537,7 +537,7 @@ app.post("/api/analyze-report", express.json({ limit: "10mb" }), async (req, res
     const promptText = lang === "hi"
       ? "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple Hindi/Hinglish (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer."
       : "You are Maya, a helpful AI medical assistant at MediCare Clinic. Analyze this prescription or lab report image and explain it clearly in simple English (bullet points): 1) Key findings or medicines listed, 2) What it means in simple words, 3) Which specialist doctor at MediCare Clinic the patient should consult. Keep it concise and add a brief medical disclaimer.";
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -566,7 +566,7 @@ app.post("/api/soap-note", async (req, res) => {
     const recentLogs = typeof transcripts !== "undefined" ? transcripts.slice(-6).map(t => t.role + ": " + t.text).join("\n") : "";
     const prompt = "You are a Chief Medical Officer AI. Generate a structured, concise Clinical SOAP Note (Subjective, Objective, Assessment, Plan + Recommended Lab Tests) for a doctor based on:\nPatient: " + (patientName || "Walk-in Patient") + "\nNotes/Symptoms: " + (symptoms || recentLogs || "General fever and fatigue") + "\nLanguage: " + (language || "English");
     const u1 = "https://generativelanguage.googleapis.com";
-    const u2 = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
+    const u2 = "/v1beta/models/gemini-3.5-flash-lite:generateContent?key=";
     const r = await fetch(u1 + u2 + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
