@@ -747,7 +747,7 @@ async function runDemoScenario(promptText) {
       signal: controller.signal
     });
     clearTimeout(tid);
-    const data = await res.json();
+    const data = await res.json(); if (window.speakMayaFast && data && data.reply) window.speakMayaFast(data.reply);
     const reply = data.reply || data.response || data.error || JSON.stringify(data);
     if (data.reply) localStorage.setItem(cacheKey, reply);
     box.innerText = "🤖 Maya AI Response:\n" + reply;
@@ -782,7 +782,7 @@ async function analyzeMedicalReport() {
           lang: document.getElementById("reportLang").value
         })
       });
-      const data = await res.json();
+      const data = await res.json(); if (window.speakMayaFast && data && data.reply) window.speakMayaFast(data.reply);
       box.innerText = data.analysis || data.error || "No response";
       if (typeof refreshState === "function") refreshState();
     } catch (e) {
