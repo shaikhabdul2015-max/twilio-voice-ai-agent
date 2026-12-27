@@ -487,7 +487,7 @@ app.post("/api/chat", async (req, res) => {
     if (!msg) return res.json({ reply: "Namaste! How can MediCare AI help you today?" });
     if (typeof logTranscript === "function") logTranscript("Web Caller", msg);
     const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
-    const prompt = "You are Maya, AI Receptionist at MediCare Clinic. Reply in the EXACT same language/script as the patient (Marathi Devanagari if Marathi, Hindi/Hinglish if Hindi, English if English, etc.) in 1-2 short, warm, helpful sentences to book/triage: " + msg;
+    const prompt = "You are Maya, AI Medical Receptionist. Directly answer what the patient just said in 1-2 short, helpful sentences (do NOT repeat generic greetings). Match their language (English for English, Hindi for Hindi, Marathi for Marathi). Patient said: " + msg;
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
