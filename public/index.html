@@ -220,7 +220,7 @@
       if ("speechSynthesis" in window) {
         const u = new SpeechSynthesisUtterance(d.reply);
         u.lang = "en-IN";
-        window.speechSynthesis.speak(u);
+        window.window.speakMayaFast(data.reply || reply || '');
       }
       refreshState();
     }
@@ -482,7 +482,7 @@ async function runLiveTranslator() {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(out.replace(/[*#]/g, "").slice(0, 260));
       u.lang = dir === "doc2pat" ? "hi-IN" : "en-US";
-      window.speechSynthesis.speak(u);
+      window.window.speakMayaFast(data.reply || reply || '');
     }
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
@@ -809,6 +809,31 @@ async function analyzeMedicalReport() {
     ⚠️ <strong>Medical Disclaimer:</strong> MediCare AI assists licensed clinicians with triage, ambient documentation, and pharmacology checks. All clinical decisions require physician verification.
   </div>
 </div>
+
+
+<script id="mobile-tts-unlocker">
+  document.addEventListener("click", function unlockTTS() {
+    if ("speechSynthesis" in window) {
+      const u = new SpeechSynthesisUtterance("");
+      u.volume = 0;
+      window.window.speakMayaFast(data.reply || reply || '');
+    }
+    document.removeEventListener("click", unlockTTS);
+  }, { once: true });
+
+  window.speakMayaFast = function(text) {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const clean = String(text || "").replace(/[*#_]/g, "").slice(0, 220);
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = /[\u0900-\u097F]/.test(clean) ? "hi-IN" : "en-IN";
+      utter.rate = 1.05;
+      utter.volume = 1.0;
+      setTimeout(() => window.window.speakMayaFast(data.reply || reply || ''), 120);
+    } catch (e) {}
+  };
+</script>
 
 </body>
 </html>
