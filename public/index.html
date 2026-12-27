@@ -110,6 +110,23 @@
     border: 1px solid #334155 !important;
   }
 </style>
+<style id="input-sms-crystal-fix">
+  input, textarea, select {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+    background: #1e293b !important;
+  }
+  /* Fix the white SMS bar inside Live Voice card */
+  #smsBox, .sms-bar, div[style*="border-radius:8px"][style*="padding:10px"],
+  div:has(> span:first-child) {
+    color: #f8fafc !important;
+  }
+  /* Target exact SMS notification bar */
+  #voiceCard > div:last-child, .card > div[style*="background"] {
+    background: #1e293b !important;
+    color: #38bdf8 !important;
+  }
+</style>
 </head>
 <body>
   <div class="card">
