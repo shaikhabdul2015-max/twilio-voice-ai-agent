@@ -898,23 +898,7 @@ async function analyzeMedicalReport() {
 </script>
 
 
-<script id="voice-auto-submit-bridge">
-  window.addEventListener("DOMContentLoaded", () => {
-    const inp = document.querySelector("input[placeholder*='Type symptoms']") || document.querySelector("input[type='text']");
-    const sendBtn = Array.from(document.querySelectorAll("button")).find(b => b.textContent.trim() === "Send");
-    if (!inp || !sendBtn) return;
-    let lastVal = inp.value;
-    setInterval(() => {
-      const micBtn = Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("Speak to Maya") || b.textContent.includes("Listening"));
-      if (inp.value && inp.value !== lastVal && micBtn && micBtn.textContent.includes("Speak to Maya")) {
-        lastVal = inp.value;
-        sendBtn.click();
-      } else if (!inp.value) {
-        lastVal = "";
-      }
-    }, 600);
-  });
-</script>
+
 
 </body>
 </html>
