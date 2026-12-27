@@ -483,11 +483,7 @@ app.get("/api/state", async (req, res) => {
 
 app.post("/api/chat", async (req, res) => {
   const rawMsg = (req.body?.message || "").trim();
-  const isMarathi = /(मला|आहे|करायची|नाव|डॉक्टरची|उद्या|सकाळी|ताप|दुखत)/.test(rawMsg);
-  if (isMarathi && req.body) {
-    req.body.message = rawMsg + " [IMPORTANT: Reply strictly in pure Marathi Devanagari script in 1 short sentence, NOT Hindi]";
-  }
-  if (rawMsg && fastChatCache.has(rawMsg)) {
+    if (rawMsg && fastChatCache.has(rawMsg)) {
     const cachedReply = fastChatCache.get(rawMsg);
     if (typeof logTranscript === "function") logTranscript("Maya (AI)", cachedReply);
     return res.json({ reply: cachedReply });
