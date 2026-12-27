@@ -220,7 +220,7 @@
       if ("speechSynthesis" in window) {
         const u = new SpeechSynthesisUtterance(d.reply);
         u.lang = "en-IN";
-        window.window.speakMayaFast(data.reply || reply || '');
+        window.speechSynthesis.speak(utter);
       }
       refreshState();
     }
@@ -482,7 +482,7 @@ async function runLiveTranslator() {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(out.replace(/[*#]/g, "").slice(0, 260));
       u.lang = dir === "doc2pat" ? "hi-IN" : "en-US";
-      window.window.speakMayaFast(data.reply || reply || '');
+      window.speechSynthesis.speak(utter);
     }
   } catch (e) { box.innerText = "Error: " + e.message; }
 }
@@ -828,7 +828,7 @@ async function analyzeMedicalReport() {
     if ("speechSynthesis" in window) {
       const u = new SpeechSynthesisUtterance("");
       u.volume = 0;
-      window.window.speakMayaFast(data.reply || reply || '');
+      window.speechSynthesis.speak(utter);
     }
     document.removeEventListener("click", unlockTTS);
   }, { once: true });
@@ -842,7 +842,7 @@ async function analyzeMedicalReport() {
       utter.lang = /[\u0900-\u097F]/.test(clean) ? "hi-IN" : "en-IN";
       utter.rate = 1.05;
       utter.volume = 1.0;
-      setTimeout(() => window.window.speakMayaFast(data.reply || reply || ''), 120);
+      setTimeout(() => window.speechSynthesis.speak(utter), 120);
     } catch (e) {}
   };
 </script>
@@ -899,6 +899,39 @@ async function analyzeMedicalReport() {
 
 
 
+
+
+<script id="maya-master-voice-fix">
+window.addEventListener("load", () => {
+  const btns = Array.from(document.querySelectorAll("button"));
+  const mayaBtn = btns.find(b => b.innerText && (b.innerText.includes("Maya") || b.innerText.includes("Listening")));
+  if (!mayaBtn) return;
+  const cleanBtn = mayaBtn.cloneNode(true);
+  mayaBtn.parentNode.replaceChild(cleanBtn, mayaBtn);
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  cleanBtn.onclick = () => {
+    if (!SR) { alert("Browser voice not supported, please type below."); return; }
+    if (rec) { try { rec.stop(); } catch(e){} rec = null; cleanBtn.innerText = "🎤 Speak to Maya AI"; return; }
+    rec = new SR();
+    rec.lang = "mr-IN";
+    rec.interimResults = false;
+    rec.onstart = () => { cleanBtn.innerText = "🛑 Listening... Speak now"; cleanBtn.style.background = "#dc2626"; };
+    rec.onresult = (e) => {
+      const text = e.results[0][0].transcript;
+      const inp = document.getElementById("chatInput") || document.querySelector("input[type=text]");
+      if (inp) {
+        inp.value = text;
+        const sendBtn = Array.from(document.querySelectorAll("button")).find(b => b.innerText && b.innerText.trim() === "Send");
+        if (sendBtn) sendBtn.click();
+      }
+    };
+    rec.onerror = (e) => { alert("Mic Error: " + e.error + " (Allow mic permission in Chrome)"); cleanBtn.innerText = "🎤 Speak to Maya AI"; cleanBtn.style.background = "#10b981"; rec = null; };
+    rec.onend = () => { cleanBtn.innerText = "🎤 Speak to Maya AI"; cleanBtn.style.background = "#10b981"; rec = null; };
+    rec.start();
+  };
+});
+</script>
 
 </body>
 </html>
