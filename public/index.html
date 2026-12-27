@@ -141,7 +141,7 @@
       <button id="micBtn" class="btn btn-mic" onclick="toggleMic()">🎤 Speak to Maya AI</button>
       <div class="input-row">
         <input id="chatInput" placeholder="Type symptoms or book slot..." onkeydown="if(event.key==='Enter')sendMsg()">
-        <button class="btn" onclick="sendMsg()">Send</button>
+        <button class="btn" onclick="sendMsg()">Send</button><button id="playVoiceBtn" onclick="playLastMayaVoice()" style="background:#10b981;color:#fff;border:none;padding:0 12px;border-radius:8px;font-weight:700;cursor:pointer;">🔊</button>
       </div>
       <div id="smsPreviewBox" style="margin-top:12px;font-size:12px;color:#0369a1;background:#f0f9ff;padding:8px 10px;border-radius:8px"></div>
     </div>
@@ -832,6 +832,37 @@ async function analyzeMedicalReport() {
       utter.volume = 1.0;
       setTimeout(() => window.window.speakMayaFast(data.reply || reply || ''), 120);
     } catch (e) {}
+  };
+</script>
+
+
+<script id="maya-audio-forcer">
+  window.lastMayaReplyText = "Namaste! Welcome to MediCare AI Clinic. How can I help you today?";
+  window.playLastMayaVoice = function(customText) {
+    const txt = (customText || window.lastMayaReplyText || "").replace(/[*#_]/g, "").trim();
+    if (!txt || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = /[\u0900-\u097F]/.test(txt) ? "hi-IN" : "en-US";
+      u.volume = 1.0;
+      u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  };
+  const origFetch = window.fetch;
+  window.fetch = async function(...args) {
+    const res = await origFetch.apply(this, args);
+    if (String(args[0]).includes("/api/chat")) {
+      const clone = res.clone();
+      clone.json().then(d => {
+        if (d && d.reply) {
+          window.lastMayaReplyText = d.reply;
+          window.playLastMayaVoice(d.reply);
+        }
+      }).catch(() => {});
+    }
+    return res;
   };
 </script>
 
