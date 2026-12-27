@@ -56,7 +56,7 @@ DATABASE_URL=your_postgresql_connection_string
 
 ## 👨‍💻 Author
 **Abdul Samad Niyaj Ahemad Shaikh**  
-GitHub: [@shaikhabdul2015](https://github.com)
+GitHub: [@shaikhabdul2015-max](https://github.com)
 
 ---
 
