@@ -3,6 +3,21 @@
 **Autonomous Multilingual Voice Receptionist & Clinical Operating System**
 
 🌐 **Live App Demo:** [https://twilio-voice-ai-agent-idd7.vercel.app](https://twilio-voice-ai-agent-idd7.vercel.app)  
+
+---
+
+## 🏗️ System Architecture
+
+```mermaid
+flowchart LR
+    A["👤 Patient / User\n(Voice Call, Web Mic, QR Slip)"] <--> B["📞 Twilio Platform\n(ConversationRelay & SMS)"]
+    B <--> C["⚙️ Node.js / Express\n(Vercel + AES-256 Vault)"]
+    C <--> D["🧠 Google Gemini\n(3.5 Flash-Lite NLU & SOAP)"]
+    C <--> E["🗄️ Supabase PostgreSQL\n(Live Slots & Records)"]
+```
+
+---
+
 Built with **Twilio ConversationRelay**, **Google Gemini 3.5 Flash-Lite**, **Node.js/Express**, and **Supabase (PostgreSQL)**.
 
 ---
@@ -57,15 +72,3 @@ DATABASE_URL=your_postgresql_connection_string
 ## 👨‍💻 Author
 **Abdul Samad Niyaj Ahemad Shaikh**  
 GitHub: [@shaikhabdul2015-max](https://github.com)
-
----
-
-## 🏗️ System Architecture
-
-```mermaid
-flowchart LR
-    A["👤 Patient / User\n(Voice Call, Web Mic, QR Slip)"] <--> B["📞 Twilio Platform\n(ConversationRelay & SMS)"]
-    B <--> C["⚙️ Node.js / Express\n(Vercel + AES-256 Vault)"]
-    C <--> D["🧠 Google Gemini\n(3.5 Flash-Lite NLU & SOAP)"]
-    C <--> E["🗄️ Supabase PostgreSQL\n(Live Slots & Records)"]
-```
