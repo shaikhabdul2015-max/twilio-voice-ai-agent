@@ -329,7 +329,7 @@
     }
 
     refreshState();
-    setInterval(refreshState, 3000);
+    setInterval(() => { const ae = document.activeElement; if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return; refreshState(); }, 4000);
   </script>
 
 <div id="ai-vision-upgrade" style="max-width:960px;margin:20px auto;padding:18px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.35);border-radius:14px;color:#1e293b;font-family:system-ui,sans-serif;box-shadow:0 10px 25px rgba(0,0,0,0.35);">
