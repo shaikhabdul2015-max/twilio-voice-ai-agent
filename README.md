@@ -1,6 +1,8 @@
 # 🏥 MediCare AI — Smart Clinic Command Center
 
-**Autonomous Multilingual Voice Receptionist & Clinical Operating System**  
+**Autonomous Multilingual Voice Receptionist & Clinical Operating System**
+
+🌐 **Live App Demo:** [https://twilio-voice-ai-agent-idd7.vercel.app](https://twilio-voice-ai-agent-idd7.vercel.app)  
 Built with **Twilio ConversationRelay**, **Google Gemini 3.5 Flash-Lite**, **Node.js/Express**, and **Supabase (PostgreSQL)**.
 
 ---
