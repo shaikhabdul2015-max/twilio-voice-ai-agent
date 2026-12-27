@@ -875,7 +875,7 @@ async function analyzeMedicalReport() {
           btn.dataset.listenStarted = Date.now();
         } else if (Date.now() - Number(btn.dataset.listenStarted) > 8000) {
           delete btn.dataset.listenStarted;
-          btn.innerHTML = "🎤 Speak to Maya AI";
+          btn.textContent = "🎤 Speak to Maya AI"; btn.querySelectorAll("*").forEach(el => el.remove());
           btn.style.background = "#10b981";
         }
       } else {
