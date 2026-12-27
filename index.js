@@ -482,6 +482,26 @@ app.get("/api/state", async (req, res) => {
 });
 
 app.post("/api/chat", async (req, res) => {
+  try {
+    const msg = (req.body?.message || "").trim();
+    if (!msg) return res.json({ reply: "Namaste! How can MediCare AI help you today?" });
+    if (typeof logTranscript === "function") logTranscript("Web Caller", msg);
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+    const prompt = "You are Maya, AI Receptionist at MediCare Clinic. Reply in the EXACT same language/script as the patient (Marathi Devanagari if Marathi, Hindi/Hinglish if Hindi, English if English, etc.) in 1-2 short, warm, helpful sentences to book/triage: " + msg;
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ generationConfig: { maxOutputTokens: 90, temperature: 0.3 }, contents: [{ parts: [{ text: prompt }] }] })
+    });
+    const d = await r.json();
+    const reply = d?.candidates?.[0]?.content?.parts?.[0]?.text || "Namaste! Your slot request is noted. Which doctor and time would you prefer?";
+    if (typeof logTranscript === "function") logTranscript("Maya (AI)", reply);
+    res.json({ reply });
+  } catch (e) {
+    res.json({ reply: "Namaste! Your appointment request has been received by MediCare AI." });
+  }
+});
+app.post("/api/chat-legacy", async (req, res) => {
   const rawMsg = (req.body?.message || "").trim();
     if (rawMsg && fastChatCache.has(rawMsg)) {
     const cachedReply = fastChatCache.get(rawMsg);
