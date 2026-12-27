@@ -4,8 +4,8 @@
   <title>MediCare AI – Smart Clinic Command Center</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body{font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:16px;background:#f1f5f9;color:#0f172a}
-    .card{background:#fff;padding:20px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:18px}
+    body{font-family:system-ui,sans-serif;max-width:960px;margin:0 auto;padding:16px;background:#1e293b;color:#0f172a}
+    .card{background:#1e293b;padding:20px;border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:18px}
     .badge{background:#dcfce7;color:#166534;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;display:inline-block}
     h1{margin:10px 0 6px;font-size:22px} h2{margin:0 0 12px;font-size:17px}
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px} @media(max-width:720px){.grid-2{grid-template-columns:1fr}}
@@ -13,12 +13,12 @@
     .btn-mic{background:#16a34a;width:100%;padding:12px;font-size:15px} .btn-mic.listening{background:#dc2626}
     .input-row{display:flex;gap:8px;margin-top:10px} input,select{padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;width:100%}
     .queue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-    .q-item{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:10px} .q-time{font-size:18px;font-weight:800;margin-top:4px} .q-delay{color:#dc2626}
+    .q-item{background:#1e293b;border:1px solid #e2e8f0;padding:12px;border-radius:10px} .q-time{font-size:18px;font-weight:800;margin-top:4px} .q-delay{color:#dc2626}
     .alert-box{background:#fef2f2;border:2px solid #ef4444;color:#991b1b;padding:14px;border-radius:10px;margin-bottom:16px}
     .delay-banner{background:#fffbeb;border:1px solid #f59e0b;color:#92400e;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px}
     table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px} th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e2e8f0}
     .status-confirmed{color:#166534;font-weight:700} .status-cancelled{color:#dc2626;font-weight:700}
-    .msg{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:13px} .msg.caller{background:#eff6ff;border-left:4px solid #3b82f6} .msg.agent{background:#f8fafc;border-left:4px solid #10b981}
+    .msg{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:13px} .msg.caller{background:#eff6ff;border-left:4px solid #3b82f6} .msg.agent{background:#1e293b;border-left:4px solid #10b981}
   </style>
 
 <style id="unified-dark-theme">
@@ -69,17 +69,17 @@
   }
   #smsBanner, #smsBanner *, .sms-banner, .sms-banner *,
   #transcriptBox, #transcriptBox *, .transcript-item, .transcript-item *,
-  [style*="background:#fff"], [style*="background: #fff"],
-  [style*="background:#ffffff"], [style*="background: #ffffff"],
-  [style*="background:#fef2f2"], [style*="background:#f8fafc"] {
+  [style*="background:#1e293b"], [style*="background:#1e293b"],
+  [style*="background:#1e293b"], [style*="background:#1e293b"],
+  [style*="background:#fef2f2"], [style*="background:#1e293b"] {
     color: #0f172a !important;
   }
 </style>
 
 <style id="white-box-dark-text">
-  div[style*="background:#fff"], div[style*="background: #fff"],
-  div[style*="background:#ffffff"], div[style*="background: #ffffff"],
-  div[style*="background:#f8fafc"], div[style*="background: #f8fafc"],
+  div[style*="background:#1e293b"], div[style*="background:#1e293b"],
+  div[style*="background:#1e293b"], div[style*="background:#1e293b"],
+  div[style*="background:#1e293b"], div[style*="background:#1e293b"],
   .slot-card, .slot-card *, .transcript-box, .transcript-box *,
   #transcripts, #transcripts *, #smsAlert, #smsAlert * {
     color: #0f172a !important;
@@ -273,7 +273,7 @@
 
         if (s.slotStatus) {
           document.getElementById("slotsContainer").innerHTML = Object.entries(s.slotStatus).map(([sp, l]) =>
-            `<div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:10px"><div style="font-weight:700;font-size:14px;margin-bottom:4px">${sp}</div>` +
+            `<div style="background:#1e293b;border:1px solid #e2e8f0;padding:10px;border-radius:10px"><div style="font-weight:700;font-size:14px;margin-bottom:4px">${sp}</div>` +
             l.map(sl => `<span style="display:inline-block;background:${sl.booked ? '#fee2e2' : '#dcfce7'};color:${sl.booked ? '#991b1b' : '#166534'};padding:4px 8px;border-radius:6px;font-size:12px;font-weight:600;margin:3px 4px 0 0">${sl.booked ? sl.time + ' (Booked)' : sl.time}</span>`).join("") + `</div>`
           ).join("");
         }
@@ -430,7 +430,7 @@ async function triggerOutboundCall() {
 </div>
 <div id="rxQrBox" style="display:none;margin-top:12px;padding:12px;background:#0f172a;border:1px solid #fbbf24;border-radius:10px;text-align:center;">
   <div style="font-size:12px;color:#fbbf24;font-weight:700;margin-bottom:6px;">📲 SCANNABLE PHARMACY QR PASS</div>
-  <img id="rxQrImg" alt="Pharmacy QR" style="width:180px;height:180px;background:#ffffff;padding:16px;border-radius:12px;display:inline-block;" />
+  <img id="rxQrImg" alt="Pharmacy QR" style="width:180px;height:180px;background:#1e293b;padding:16px;border-radius:12px;display:inline-block;" />
 </div>
 <script>
 async function runLiveTranslator() {
