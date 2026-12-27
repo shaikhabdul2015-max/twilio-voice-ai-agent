@@ -866,5 +866,24 @@ async function analyzeMedicalReport() {
   };
 </script>
 
+
+<script id="mic-auto-reset-guard">
+  setInterval(() => {
+    document.querySelectorAll("button").forEach(btn => {
+      if (btn.innerText && btn.innerText.includes("Listening")) {
+        if (!btn.dataset.listenStarted) {
+          btn.dataset.listenStarted = Date.now();
+        } else if (Date.now() - Number(btn.dataset.listenStarted) > 8000) {
+          delete btn.dataset.listenStarted;
+          btn.innerHTML = "🎤 Speak to Maya AI";
+          btn.style.background = "#10b981";
+        }
+      } else {
+        delete btn.dataset.listenStarted;
+      }
+    });
+  }, 1000);
+</script>
+
 </body>
 </html>
