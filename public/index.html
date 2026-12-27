@@ -644,13 +644,25 @@ function startAmbientMic() {
     rec.continuous = false;
     rec.interimResults = true;
     if (btn) { btn.innerText = "🔴 Listening..."; btn.style.background = "#e11d48"; }
-    rec.onresult = (ev) => {
-      let transcript = "";
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        transcript += ev.results[i][0].transcript;
-      }
-      el.value = transcript;
-    };
+    rec.onresult = async (ev) => {
+        const spoken = ev.results[0][0].transcript;
+        inp.value = spoken;
+        cleanBtn.textContent = "⏳ Maya AI replying...";
+        cleanBtn.style.background = "#2563eb";
+        try {
+          const r = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: spoken, history: [] })
+          });
+          const d = await r.json();
+          if (window.playLastMayaVoice && d.reply) window.playLastMayaVoice(d.reply);
+          if (typeof refreshState === "function") refreshState();
+        } catch (e) {}
+        inp.value = "";
+        cleanBtn.textContent = "🎤 Speak to Maya AI";
+        cleanBtn.style.background = "#10b981";
+      };
     rec.onerror = (err) => {
       window.activeAmbientRec = null;
       if (!el.value) el.value = "Doctor: What symptoms do you have? Patient: Severe headache and fever since yesterday.";
